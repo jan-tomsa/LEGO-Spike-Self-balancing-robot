@@ -24,7 +24,8 @@ PYBRICKS_COMMAND_EVENT_CHAR_UUID = "c5f50002-8280-46da-89f4-6d8051e4aeef"
 
 # Replace this with the name of your hub if you changed
 # it when installing the Pybricks firmware.
-HUB_NAME = "Spajk-brick"
+# HUB_NAME = "Spajk-brick"
+HUB_NAME = "Pybricks Hub"
 
 
 def get_key():
@@ -93,11 +94,29 @@ async def main():
                 response=True
             )
 
+        async def send_command(power_, angle_):
+            abs_power = abs(power_)
+            drive_direction = 'f' if power_ >= 0 else 'b'
+            angle_sign = '+' if angle_ >= 0 else '-'
+            data = f"{drive_direction}{abs_power:03d}{angle_sign}{abs(angle_):03d}".encode()
+            print(f"Sending '{data}'.")
+            # Wait for hub to say that it is ready to receive data.
+            await ready_event.wait()
+            # Prepare for the next ready event.
+            ready_event.clear()
+            # Send the data to the hub.
+            await client.write_gatt_char(
+                PYBRICKS_COMMAND_EVENT_CHAR_UUID,
+                b"\x06" + data,  # prepend "write stdin" command (0x06)
+                response=True
+            )
+
+
         print("Start the program on the hub now with the button.")
         print("Press UP or DOWN arrow to send command. ESC to quit.")
 
         # Example parameters
-        power = 50
+        power = 0
         angle = 0
         angle_sign = '+'
 
@@ -106,24 +125,36 @@ async def main():
             key = await asyncio.get_event_loop().run_in_executor(None, get_key)
             print("\r", end="")
             if key == 'up':
+                power += 10
+                if power > 100:
+                    power = 100
                 # Format: 1 letter (f), 3 digits (power), 1 sign, 3 digits (angle)
-                cmd = f"f{power:03d}{angle_sign}{abs(angle):03d}".encode()
-                print(f"Sending '{cmd}'.")
-                await send(cmd)
+                # cmd = f"f{power:03d}{angle_sign}{abs(angle):03d}".encode()
+                # print(f"Sending '{cmd}'.")
+                await send_command(power, angle)
             elif key == 'down':
-                cmd = f"b{power:03d}{angle_sign}{abs(angle):03d}".encode()
-                print(f"Sending '{cmd}'.")
-                await send(cmd)
+                power -= 10
+                if power < -100:
+                    power = -100
+                # cmd = f"b{power:03d}{angle_sign}{abs(angle):03d}".encode()
+                # print(f"Sending '{cmd}'.")
+                await send_command(power, angle)
             elif key == 'left':
                 angle -= 10
                 if angle < -90:
                     angle = -90
                 print(f"Turning left to angle {angle}°.")
+                # cmd = f"f{power:03d}{angle_sign}{abs(angle):03d}".encode()
+                # print(f"Sending '{cmd}'.")
+                await send_command(power, angle)
             elif key == 'right':
                 angle += 10
                 if angle > 90:
                     angle = 90
                 print(f"Turning right to angle {angle}°.")
+                # cmd = f"f{power:03d}{angle_sign}{abs(angle):03d}".encode()
+                # print(f"Sending '{cmd}'.")
+                await send_command(power, angle)
             elif key == 'esc':
                 print("Exiting and sending stop command.")
                 await send(b"byeeeeee")
