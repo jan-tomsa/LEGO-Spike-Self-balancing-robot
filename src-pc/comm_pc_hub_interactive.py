@@ -37,6 +37,10 @@ def get_key():
                 return 'left'
             elif key2 == b'M':
                 return 'right'
+            elif key2 == b'H':
+                return 'up'
+            elif key2 == b'P':
+                return 'down'
         elif key == b'\x1b':
             return 'esc'
         # Ignore other keys
@@ -90,21 +94,39 @@ async def main():
             )
 
         print("Start the program on the hub now with the button.")
-        print("Press LEFT or RIGHT arrow to send command. ESC to quit.")
+        print("Press UP or DOWN arrow to send command. ESC to quit.")
+
+        # Example parameters
+        power = 50
+        angle = 0
+        angle_sign = '+'
 
         while True:
             print("Waiting for key...", end="", flush=True)
             key = await asyncio.get_event_loop().run_in_executor(None, get_key)
             print("\r", end="")
-            if key == 'left':
-                print("Sending LEFT command.")
-                await send(b"b050")  # left with power 50
+            if key == 'up':
+                # Format: 1 letter (f), 3 digits (power), 1 sign, 3 digits (angle)
+                cmd = f"f{power:03d}{angle_sign}{abs(angle):03d}".encode()
+                print(f"Sending '{cmd}'.")
+                await send(cmd)
+            elif key == 'down':
+                cmd = f"b{power:03d}{angle_sign}{abs(angle):03d}".encode()
+                print(f"Sending '{cmd}'.")
+                await send(cmd)
+            elif key == 'left':
+                angle -= 10
+                if angle < -90:
+                    angle = -90
+                print(f"Turning left to angle {angle}°.")
             elif key == 'right':
-                print("Sending RIGHT command.")
-                await send(b"f050")  # right with power 50
+                angle += 10
+                if angle > 90:
+                    angle = 90
+                print(f"Turning right to angle {angle}°.")
             elif key == 'esc':
                 print("Exiting and sending stop command.")
-                await send(b"byee")
+                await send(b"byeeeeee")
                 break
 
         print("done.")
