@@ -115,10 +115,9 @@ async def main():
         print("Start the program on the hub now with the button.")
         print("Press UP or DOWN arrow to send command. ESC to quit.")
 
-        # Example parameters
+        # Initialize driving parameters
         power = 0
         angle = 0
-        angle_sign = '+'
 
         while True:
             print("Waiting for key...", end="", flush=True)
@@ -128,32 +127,23 @@ async def main():
                 power += 10
                 if power > 100:
                     power = 100
-                # Format: 1 letter (f), 3 digits (power), 1 sign, 3 digits (angle)
-                # cmd = f"f{power:03d}{angle_sign}{abs(angle):03d}".encode()
-                # print(f"Sending '{cmd}'.")
                 await send_command(power, angle)
             elif key == 'down':
                 power -= 10
                 if power < -100:
                     power = -100
-                # cmd = f"b{power:03d}{angle_sign}{abs(angle):03d}".encode()
-                # print(f"Sending '{cmd}'.")
                 await send_command(power, angle)
             elif key == 'left':
                 angle -= 10
                 if angle < -90:
                     angle = -90
                 print(f"Turning left to angle {angle}°.")
-                # cmd = f"f{power:03d}{angle_sign}{abs(angle):03d}".encode()
-                # print(f"Sending '{cmd}'.")
                 await send_command(power, angle)
             elif key == 'right':
                 angle += 10
                 if angle > 90:
                     angle = 90
                 print(f"Turning right to angle {angle}°.")
-                # cmd = f"f{power:03d}{angle_sign}{abs(angle):03d}".encode()
-                # print(f"Sending '{cmd}'.")
                 await send_command(power, angle)
             elif key == 'esc':
                 print("Exiting and sending stop command.")

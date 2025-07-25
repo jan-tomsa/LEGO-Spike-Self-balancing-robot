@@ -43,10 +43,10 @@ kd = 40
 RT_STRAIGHT = 87.80  # balance angle
 RT_BACKWARD = RT_STRAIGHT - 1
 RT_BACKWARD_FAST = RT_BACKWARD -1
-RT_BACKWARD_MAX = RT_BACKWARD - 9 # 3.5
+RT_BACKWARD_MAX = RT_BACKWARD - 4
 RT_FORWARD = RT_STRAIGHT + 1
 RT_FORWARD_FAST = RT_FORWARD + 1
-RT_FORWARD_MAX = RT_FORWARD + 9 # 3.5
+RT_FORWARD_MAX = RT_FORWARD + 4
 
 roll_target = 87.80  # ADJUST THIS based on what you saw above
 
@@ -167,8 +167,8 @@ while True:
 
         hub.display.number(driving_angle)
 
-        # roll_target = RT_STRAIGHT - (ctrl_pitch / 20)
-        roll_target = RT_STRAIGHT + direction
+        roll_target = RT_STRAIGHT - (ctrl_pitch / 10)
+        # roll_target = RT_STRAIGHT + direction
         if roll_target > RT_STRAIGHT:
             stdout.buffer.write(b"+\n")
             stdout.flush()
