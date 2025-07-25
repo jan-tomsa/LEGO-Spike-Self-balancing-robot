@@ -78,15 +78,15 @@ async def main():
         # Send a few messages to the hub.
         for i in range(5):
             print(f"Sending message {i + 1}... FWD")
-            await send(b"fwd")
+            await send(b"f050")  # forward with power 50
             await asyncio.sleep(1)
             print(f"Sending message {i + 1}... REV")
-            await send(b"rev")
+            await send(b"b100")  # backward with power 100
             await asyncio.sleep(1)
             print(".", end="", flush=True)
 
         # Send a message to indicate stop.
-        await send(b"bye")
+        await send(b"byee")
 
         print("done.")
 

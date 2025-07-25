@@ -26,16 +26,19 @@ while True:
         # Optional: Do something here.
         wait(10)
 
-    # Read three bytes.
-    cmd = stdin.buffer.read(3)
+    # Read four bytes: 1 letter + 3 digits
+    cmd = stdin.buffer.read(4)
 
-    # Decide what to do based on the command.
-    if cmd == b"fwd":
-        motor.dc(50)
-    elif cmd == b"rev":
-        motor.dc(-50)
-    elif cmd == b"bye":
+    if not cmd:
+        continue
+
+    # Parse the command
+    if cmd == b"byee":
         break
+    elif len(cmd) == 4 and (cmd[0:1] == b"f" or cmd[0:1] == b"b") and cmd[1:4].isdigit():
+        direction = 1 if cmd[0:1] == b"f" else -1
+        power = int(cmd[1:4])
+        motor.dc(direction * power)
     else:
         motor.stop()
 
