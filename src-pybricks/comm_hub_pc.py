@@ -1,3 +1,5 @@
+# Demo of PC communication with a Pybricks hub - HUB side
+# This program runs on the hub and listens for commands from a PC.
 # https://pybricks.com/projects/tutorials/wireless/hub-to-device/pc-communication/
 from pybricks.pupdevices import Motor
 from pybricks.parameters import Port
