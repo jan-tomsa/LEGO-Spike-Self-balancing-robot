@@ -1,47 +1,22 @@
 package com.tomsovi.gyro_girl_android_controller2
 
 import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.SeekBar
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.tomsovi.gyro_girl_android_controller2.ui.theme.Gyro_Girl_Android_controller2Theme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            Gyro_Girl_Android_controller2Theme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-            }
-        }
-    }
-}
+        setContentView(R.layout.layout) // použije layout.xml
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+        val btTest = findViewById<Button>(R.id.btTest)
+        val editTextText = findViewById<EditText>(R.id.editTextText)
+        val seekBar = findViewById<SeekBar>(R.id.seekBar)
+        val editTextText2 = findViewById<EditText>(R.id.editTextText2)
+        val seekBar2 = findViewById<SeekBar>(R.id.seekBar2)
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    Gyro_Girl_Android_controller2Theme {
-        Greeting("Android")
+        // Zde můžete přidat logiku pro práci s prvky rozvržení
     }
 }
