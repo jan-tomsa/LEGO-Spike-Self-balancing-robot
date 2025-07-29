@@ -262,7 +262,66 @@ class MainActivity : ComponentActivity() {
                 Log.d("BLE", msg)
                 logToEditText(msg)
                 bluetoothLeScanner?.stopScan(this)
-                // You can continue with connecting to the device here
+                // Connect to the device and send commands to its stdin
+
+                // Implementation:
+                device.connectGatt(this@MainActivity, false, object : android.bluetooth.BluetoothGattCallback() {
+                    override fun onConnectionStateChange(gatt: android.bluetooth.BluetoothGatt, status: Int, newState: Int) {
+                        super.onConnectionStateChange(gatt, status, newState)
+                        if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
+                            logToEditText("Connected to GATT server, discovering services...")
+                            gatt.discoverServices()
+                        } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
+                            logToEditText("Disconnected from GATT server.")
+                            gatt.close()
+                        }
+                    }
+
+                    override fun onServicesDiscovered(gatt: android.bluetooth.BluetoothGatt, status: Int) {
+                        super.onServicesDiscovered(gatt, status)
+                        if (status == android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
+                            logToEditText("Services discovered.")
+                            val service = gatt.services.find { s ->
+                                s.characteristics.any { c -> c.uuid.toString().equals(PYBRICKS_COMMAND_EVENT_CHAR_UUID, ignoreCase = true) }
+                            }
+                            if (service == null) {
+                                logToEditText("Service with characteristic $PYBRICKS_COMMAND_EVENT_CHAR_UUID not found.")
+                                gatt.disconnect()
+                                return
+                            }
+                            val characteristic = service.characteristics.find { c ->
+                                c.uuid.toString().equals(PYBRICKS_COMMAND_EVENT_CHAR_UUID, ignoreCase = true)
+                            }
+                            if (characteristic == null) {
+                                logToEditText("Characteristic $PYBRICKS_COMMAND_EVENT_CHAR_UUID not found.")
+                                gatt.disconnect()
+                                return
+                            }
+                            // Example: send a test command to stdin
+                            val testCommand = "f050".toByteArray(Charsets.US_ASCII)
+                            characteristic.value = testCommand
+                            val writeResult = gatt.writeCharacteristic(characteristic)
+                            logToEditText("Sent test command to device: $writeResult")
+                        } else {
+                            logToEditText("Service discovery failed with status $status")
+                            gatt.disconnect()
+                        }
+                    }
+
+                    override fun onCharacteristicWrite(
+                        gatt: android.bluetooth.BluetoothGatt,
+                        characteristic: android.bluetooth.BluetoothGattCharacteristic,
+                        status: Int
+                    ) {
+                        super.onCharacteristicWrite(gatt, characteristic, status)
+                        if (status == android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
+                            logToEditText("Command sent successfully.")
+                        } else {
+                            logToEditText("Failed to send command, status: $status")
+                        }
+                        gatt.disconnect()
+                    }
+                })
             }
         }
 
