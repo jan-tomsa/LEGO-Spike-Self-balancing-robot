@@ -76,11 +76,12 @@ class MainActivity : ComponentActivity() {
         editTextTextMultiLine.append("Location enabled: $isLocationEnabled\n")
 
         val btTest = findViewById<Button>(R.id.btTest)
+        val btScan = findViewById<Button>(R.id.btScan) // New Scan button
         val editTextText = findViewById<EditText>(R.id.editTextText)
         val seekBar = findViewById<SeekBar>(R.id.seekBar)
         val editTextText2 = findViewById<EditText>(R.id.editTextText2)
         val seekBar2 = findViewById<SeekBar>(R.id.seekBar2)
-        // val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
+//        val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
 
         // Helper function for logging to EditText
         fun logToEditText(msg: String) {
@@ -111,6 +112,53 @@ class MainActivity : ComponentActivity() {
             logToEditText("\nTest2")
             startBleScan(::logToEditText)
         }
+
+        // Scan button functionality: scan all BLE devices and display their names
+        btScan.setOnClickListener {
+            editTextTextMultiLine.append("Scanning for BLE devices...\n")
+            scanAllBleDevices { name, address ->
+                editTextTextMultiLine.append("Device: $name ($address)\n")
+            }
+        }
+    }
+
+    // Scan all BLE devices and call onDeviceFound for each found device
+    @SuppressLint("MissingPermission")
+    private fun scanAllBleDevices(onDeviceFound: (name: String, address: String) -> Unit) {
+        if (bluetoothLeScanner == null) {
+            onDeviceFound("bluetoothLeScanner is null!", "")
+            return
+        }
+        // Stop any previous scan
+        if (scanCallback != null) {
+            bluetoothLeScanner?.stopScan(scanCallback)
+        }
+        scanCallback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult?) {
+                super.onScanResult(callbackType, result)
+                val device = result?.device
+                val name = device?.name ?: "(no name)"
+                val address = device?.address ?: ""
+                onDeviceFound(name, address)
+            }
+            override fun onBatchScanResults(results: List<ScanResult?>) {
+                super.onBatchScanResults(results)
+                for (result in results) {
+                    val device = result?.device
+                    val name = device?.name ?: "(no name)"
+                    val address = device?.address ?: ""
+                    onDeviceFound(name, address)
+                }
+            }
+            override fun onScanFailed(errorCode: Int) {
+                super.onScanFailed(errorCode)
+                onDeviceFound("Scan failed: $errorCode", "")
+            }
+        }
+        val scanSettings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
+        bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
