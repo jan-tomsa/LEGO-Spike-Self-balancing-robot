@@ -12,6 +12,7 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.os.Build
 import android.provider.Settings
 import android.os.Bundle
 import android.util.Log
@@ -19,6 +20,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.SeekBar
 import androidx.activity.ComponentActivity
+import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
 
@@ -313,6 +315,7 @@ class MainActivity : ComponentActivity() {
                             logToEditText("Set notification: $setNotify")
                             // Descriptor for enabling notification (standard CCCD)
                             val cccd = characteristic.getDescriptor(java.util.UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
+//                            val cccd = characteristic.getDescriptor(java.util.UUID.fromString(PYBRICKS_COMMAND_EVENT_CHAR_UUID))
                             if (cccd != null) {
                                 cccd.value = android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                                 gatt.writeDescriptor(cccd)
@@ -354,7 +357,8 @@ class MainActivity : ComponentActivity() {
                         logToEditText("'rdy' received, sending test command...")
                         // Send test command after receiving 'rdy'
                         characteristic.writeType = android.bluetooth.BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                        val testCommand = "f050".toByteArray(Charsets.US_ASCII)
+                        // Send bytes: 0x06, 0xf0, 0x50
+                        val testCommand = byteArrayOf(0x06, 0xf0.toByte(), 0x50)
                         characteristic.setValue(testCommand)
                         val writeResult = gatt.writeCharacteristic(characteristic)
                         logToEditText("Sent test command to device: $writeResult")
