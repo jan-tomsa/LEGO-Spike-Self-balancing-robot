@@ -31,11 +31,17 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("MissingPermission")
     private val permissionsLauncher =
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+            val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
+            fun logToEditText(msg: String) {
+                editTextTextMultiLine.append(msg + "\n")
+            }
             if (permissions.all { it.value }) {
                 // Všechna oprávnění udělena
-                startBleScan()
+                startBleScan(::logToEditText)
             } else {
-                Log.e("BLE", "Nebylo uděleno potřebné oprávnění pro Bluetooth.")
+                val msg = "Nebylo uděleno potřebné oprávnění pro Bluetooth."
+                Log.e("BLE", msg)
+                logToEditText(msg)
             }
         }
 
@@ -52,6 +58,12 @@ class MainActivity : ComponentActivity() {
         val seekBar = findViewById<SeekBar>(R.id.seekBar)
         val editTextText2 = findViewById<EditText>(R.id.editTextText2)
         val seekBar2 = findViewById<SeekBar>(R.id.seekBar2)
+        val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
+
+        // Pomocná funkce pro logování do EditTextu
+        fun logToEditText(msg: String) {
+            editTextTextMultiLine.append(msg + "\n")
+        }
 
         // Inicializace BLE scanneru
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
@@ -59,37 +71,45 @@ class MainActivity : ComponentActivity() {
         bluetoothLeScanner = bluetoothAdapter.bluetoothLeScanner
 
         // Spustit scan při startu aktivity
-        startBleScan()
+//        startBleScan(::logToEditText)
 
         // When the button is clicked, set the text of the first EditText to "Hello World!"
         btTest.setOnClickListener {
             editTextText.setText("Hello World!")
             editTextText2.setText(PYBRICKS_COMMAND_EVENT_CHAR_UUID)
+            logToEditText("\nPokus2")
+            startBleScan(::logToEditText)
         }
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
-    private fun startBleScan() {
+    private fun startBleScan(logToEditText: (String) -> Unit) {
+        logToEditText("Spouštím BLE scan...")
         bluetoothLeScanner?.startScan(object : ScanCallback() {
             @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
             override fun onScanResult(callbackType: Int, result: ScanResult?) {
                 super.onScanResult(callbackType, result)
-                result?.device?.let(scanForDevice(bluetoothLeScanner))
+                logToEditText("Nalezeno zařízení: ${result?.device?.address}")
+                result?.device?.let(scanForDevice(bluetoothLeScanner, logToEditText))
             }
 
             override fun onScanFailed(errorCode: Int) {
                 super.onScanFailed(errorCode)
-                Log.e("BLE", "Scan selhal: $errorCode")
+                val msg = "Scan selhal: $errorCode"
+                Log.e("BLE", msg)
+                logToEditText(msg)
             }
         })
     }
 
     @SuppressLint("MissingPermission")
     @androidx.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_SCAN)
-    private fun ScanCallback.scanForDevice(bluetoothLeScanner: BluetoothLeScanner?): (BluetoothDevice) -> Unit =
+    private fun ScanCallback.scanForDevice(bluetoothLeScanner: BluetoothLeScanner?, logToEditText: (String) -> Unit): (BluetoothDevice) -> Unit =
          { device ->
             if (device.name == HUB_NAME) {
-                Log.d("BLE", "Zařízení nalezeno: ${device.name} - ${device.address}")
+                val msg = "Zařízení nalezeno: ${device.name} - ${device.address}"
+                Log.d("BLE", msg)
+                logToEditText(msg)
                 bluetoothLeScanner?.stopScan(this)
                 // Zde můžete pokračovat s připojením k zařízení
             }
