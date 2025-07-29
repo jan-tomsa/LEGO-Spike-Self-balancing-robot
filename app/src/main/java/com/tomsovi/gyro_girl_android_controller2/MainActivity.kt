@@ -12,15 +12,12 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
-import android.os.Build
-import android.provider.Settings
 import android.os.Bundle
 import android.util.Log
 import android.widget.Button
 import android.widget.EditText
 import android.widget.SeekBar
 import androidx.activity.ComponentActivity
-import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
 
@@ -44,7 +41,7 @@ class MainActivity : ComponentActivity() {
             }
             if (permissions.all { it.value }) {
                 // All permissions granted
-                startBleScan(::logToEditText)
+                startBleConnection(::logToEditText)
             } else {
                 val msg = "Required Bluetooth permission was not granted."
                 Log.e("BLE", msg)
@@ -77,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
         editTextTextMultiLine.append("Location enabled: $isLocationEnabled\n")
 
-        val btTest = findViewById<Button>(R.id.btTest)
+        val btTest = findViewById<Button>(R.id.btConnect)
         val btScan = findViewById<Button>(R.id.btScan) // New Scan button
         val editTextText = findViewById<EditText>(R.id.editTextText)
         val seekBar = findViewById<SeekBar>(R.id.seekBar)
@@ -109,10 +106,10 @@ class MainActivity : ComponentActivity() {
 
         // When the button is clicked, set the text of the first EditText to "Hello World!"
         btTest.setOnClickListener {
-            editTextText.setText("Hello World!")
-            editTextText2.setText(PYBRICKS_COMMAND_EVENT_CHAR_UUID)
-            logToEditText("\nTest2")
-            startBleScan(::logToEditText)
+            // editTextText.setText("Hello World!")
+            // editTextText2.setText(PYBRICKS_COMMAND_EVENT_CHAR_UUID)
+            logToEditText("Connecting...")
+            startBleConnection(::logToEditText)
         }
 
         // Scan button functionality: scan all BLE devices and display their names
@@ -124,47 +121,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Scan all BLE devices and call onDeviceFound for each found device
-    @SuppressLint("MissingPermission")
-    private fun scanAllBleDevices(onDeviceFound: (name: String, address: String) -> Unit) {
-        if (bluetoothLeScanner == null) {
-            onDeviceFound("bluetoothLeScanner is null!", "")
-            return
-        }
-        // Stop any previous scan
-        if (scanCallback != null) {
-            bluetoothLeScanner?.stopScan(scanCallback)
-        }
-        scanCallback = object : ScanCallback() {
-            override fun onScanResult(callbackType: Int, result: ScanResult?) {
-                super.onScanResult(callbackType, result)
-                val device = result?.device
-                val name = device?.name ?: "(no name)"
-                val address = device?.address ?: ""
-                onDeviceFound(name, address)
-            }
-            override fun onBatchScanResults(results: List<ScanResult?>) {
-                super.onBatchScanResults(results)
-                for (result in results) {
-                    val device = result?.device
-                    val name = device?.name ?: "(no name)"
-                    val address = device?.address ?: ""
-                    onDeviceFound(name, address)
-                }
-            }
-            override fun onScanFailed(errorCode: Int) {
-                super.onScanFailed(errorCode)
-                onDeviceFound("Scan failed: $errorCode", "")
-            }
-        }
-        val scanSettings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-            .build()
-        bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
-    }
-
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
-    private fun startBleScan(logToEditText: (String) -> Unit) {
+    private fun startBleConnection(logToEditText: (String) -> Unit) {
         logToEditText("Starting BLE scan...")
         if (bluetoothLeScanner == null) {
             val msg = "bluetoothLeScanner is null!"
@@ -398,4 +356,44 @@ class MainActivity : ComponentActivity() {
             permissionsLauncher.launch(notGranted.toTypedArray())
         }
     }
+
+    // Scan all BLE devices and call onDeviceFound for each found device
+    @SuppressLint("MissingPermission")
+    private fun scanAllBleDevices(onDeviceFound: (name: String, address: String) -> Unit) {
+        if (bluetoothLeScanner == null) {
+            onDeviceFound("bluetoothLeScanner is null!", "")
+            return
+        }
+        // Stop any previous scan
+        if (scanCallback != null) {
+            bluetoothLeScanner?.stopScan(scanCallback)
+        }
+        scanCallback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult?) {
+                super.onScanResult(callbackType, result)
+                val device = result?.device
+                val name = device?.name ?: "(no name)"
+                val address = device?.address ?: ""
+                onDeviceFound(name, address)
+            }
+            override fun onBatchScanResults(results: List<ScanResult?>) {
+                super.onBatchScanResults(results)
+                for (result in results) {
+                    val device = result?.device
+                    val name = device?.name ?: "(no name)"
+                    val address = device?.address ?: ""
+                    onDeviceFound(name, address)
+                }
+            }
+            override fun onScanFailed(errorCode: Int) {
+                super.onScanFailed(errorCode)
+                onDeviceFound("Scan failed: $errorCode", "")
+            }
+        }
+        val scanSettings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
+        bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
+    }
+
 }
