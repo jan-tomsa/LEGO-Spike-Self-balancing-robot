@@ -223,10 +223,14 @@ class MainActivity : ComponentActivity() {
             logToEditText(msg)
             bluetoothLeScanner?.stopScan(this)
 
-            device.connectGatt(this@MainActivity, false, object : android.bluetooth.BluetoothGattCallback() {
+            val callback = object : android.bluetooth.BluetoothGattCallback() {
                 var readyReceived = false
 
-                override fun onConnectionStateChange(gatt: android.bluetooth.BluetoothGatt, status: Int, newState: Int) {
+                override fun onConnectionStateChange(
+                    gatt: android.bluetooth.BluetoothGatt,
+                    status: Int,
+                    newState: Int
+                ) {
                     super.onConnectionStateChange(gatt, status, newState)
                     if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
                         logToEditText("Connected to GATT server, discovering services...")
@@ -237,12 +241,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                override fun onServicesDiscovered(gatt: android.bluetooth.BluetoothGatt, status: Int) {
+                override fun onServicesDiscovered(
+                    gatt: android.bluetooth.BluetoothGatt,
+                    status: Int
+                ) {
                     super.onServicesDiscovered(gatt, status)
                     if (status == android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
                         logToEditText("Services discovered.")
                         val service = gatt.services.find { s ->
-                            s.characteristics.any { c -> c.uuid.toString().equals(PYBRICKS_COMMAND_EVENT_CHAR_UUID, ignoreCase = true) }
+                            s.characteristics.any { c ->
+                                c.uuid.toString()
+                                    .equals(PYBRICKS_COMMAND_EVENT_CHAR_UUID, ignoreCase = true)
+                            }
                         }
                         if (service == null) {
                             logToEditText("Service with characteristic $PYBRICKS_COMMAND_EVENT_CHAR_UUID not found.")
@@ -250,7 +260,8 @@ class MainActivity : ComponentActivity() {
                             return
                         }
                         val characteristic = service.characteristics.find { c ->
-                            c.uuid.toString().equals(PYBRICKS_COMMAND_EVENT_CHAR_UUID, ignoreCase = true)
+                            c.uuid.toString()
+                                .equals(PYBRICKS_COMMAND_EVENT_CHAR_UUID, ignoreCase = true)
                         }
                         if (characteristic == null) {
                             logToEditText("Characteristic $PYBRICKS_COMMAND_EVENT_CHAR_UUID not found.")
@@ -259,8 +270,10 @@ class MainActivity : ComponentActivity() {
                         }
                         // Check if characteristic is writable and notifiable
                         val props = characteristic.properties
-                        val canWrite = (props and android.bluetooth.BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
-                        val canNotify = (props and android.bluetooth.BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
+                        val canWrite =
+                            (props and android.bluetooth.BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
+                        val canNotify =
+                            (props and android.bluetooth.BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
                         logToEditText("Characteristic properties: $props (WRITE=$canWrite, NOTIFY=$canNotify)")
                         if (!canWrite) {
                             logToEditText("Characteristic is not writable!")
@@ -272,10 +285,11 @@ class MainActivity : ComponentActivity() {
                             val setNotify = gatt.setCharacteristicNotification(characteristic, true)
                             logToEditText("Set notification: $setNotify")
                             // Descriptor for enabling notification (standard CCCD)
-                            val cccd = characteristic.getDescriptor(java.util.UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
-//                            val cccd = characteristic.getDescriptor(java.util.UUID.fromString(PYBRICKS_COMMAND_EVENT_CHAR_UUID))
+                            val cccd =
+                                characteristic.getDescriptor(java.util.UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
                             if (cccd != null) {
-                                cccd.value = android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                                cccd.value =
+                                    android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                                 gatt.writeDescriptor(cccd)
                             }
                         } else {
@@ -314,9 +328,16 @@ class MainActivity : ComponentActivity() {
                         readyReceived = true
                         logToEditText("'rdy' received, sending test command...")
                         // Send test command after receiving 'rdy'
-                        characteristic.writeType = android.bluetooth.BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                        characteristic.writeType =
+                            android.bluetooth.BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
                         // Send bytes: char 0x06 + string "f050" - forward with power of 50
-                        val testCommand = byteArrayOf(0x06, 'f'.code.toByte(), '0'.code.toByte(), '5'.code.toByte(), '0'.code.toByte())
+                        val testCommand = byteArrayOf(
+                            0x06,
+                            'f'.code.toByte(),
+                            '0'.code.toByte(),
+                            '5'.code.toByte(),
+                            '0'.code.toByte()
+                        )
                         characteristic.setValue(testCommand)
                         val writeResult = gatt.writeCharacteristic(characteristic)
                         logToEditText("Sent test command to device: $writeResult")
@@ -336,9 +357,12 @@ class MainActivity : ComponentActivity() {
                     }
                     gatt.disconnect()
                 }
-            })
+            }
+            device.connectGatt(this@MainActivity, false, callback)
         }
     }
+
+    //// END OF MAIN ACTIVITY CODE ////
 
     private fun requestBluetoothPermissionsIfNeeded() {
         val permissions = mutableListOf(
