@@ -7,6 +7,11 @@ import android.widget.SeekBar
 import androidx.activity.ComponentActivity
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val PYBRICKS_COMMAND_EVENT_CHAR_UUID = "c5f50002-8280-46da-89f4-6d8051e4aeef"
+        const val HUB_NAME = "Spajk-brick"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.layout) // použije layout.xml
@@ -20,6 +25,7 @@ class MainActivity : ComponentActivity() {
         // When the button is clicked, set the text of the first EditText to "Hello World!"
         btTest.setOnClickListener {
             editTextText.setText("Hello World!")
+            editTextText2.setText(PYBRICKS_COMMAND_EVENT_CHAR_UUID)
         }
     }
 }
