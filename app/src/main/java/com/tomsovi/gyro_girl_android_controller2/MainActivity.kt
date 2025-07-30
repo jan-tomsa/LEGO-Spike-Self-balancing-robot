@@ -189,8 +189,10 @@ class MainActivity : ComponentActivity() {
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .build()
             if (scanCallback == null) {
+                // SUPER IMPORTANT CALLBACK INITIALIZATION
                 scanCallback = MyScanCallback(logToEditText = logToEditText, bluetoothLeScanner, this@MainActivity)
             }
+            // Start the scan with the provided filters and settings !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
             bluetoothLeScanner?.startScan(scanFilters, scanSettings, scanCallback!!)
             logToEditText("startScan (with settings) called.")
         } catch (e: Exception) {

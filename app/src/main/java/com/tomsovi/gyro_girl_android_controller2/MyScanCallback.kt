@@ -184,6 +184,7 @@ class MyScanCallback : ScanCallback {
                         if (!readyReceived && str.contains("rdy")) {
                             readyReceived = true
                             logToEditText("'rdy' received, sending test command...")
+                            // TODO: This should be pulled out to a separate function - in MainActivity probably
                             // Send test command after receiving 'rdy'
                             characteristic.writeType =
                                 BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -215,6 +216,8 @@ class MyScanCallback : ScanCallback {
                         gatt.disconnect()
                     }
                 }
+
+                // Connect to the GATT server on the device
                 device.connectGatt(this.targetActivity, false, callback)
             }
         }
