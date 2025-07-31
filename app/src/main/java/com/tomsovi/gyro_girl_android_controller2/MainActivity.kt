@@ -28,7 +28,8 @@ import kotlin.reflect.KFunction1
 class MainActivity : ComponentActivity() {
     companion object {
         const val PYBRICKS_COMMAND_EVENT_CHAR_UUID = "c5f50002-8280-46da-89f4-6d8051e4aeef"
-        const val HUB_NAME = "Spajk-brick"
+//        const val HUB_NAME = "Spajk-brick"
+        const val HUB_NAME = "Pybricks Hub"
         private const val TAG = "MainActivity"
     }
 
@@ -295,7 +296,7 @@ class MainActivity : ComponentActivity() {
             currentCharacteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
 
             // Generate and encode command
-            val command = genCommand(fwdBckwdPower)
+            val command = genCommand(fwdBckwdPower, leftRightAngle)
             logMessage("Generated command: $command (power: $fwdBckwdPower, angle: $leftRightAngle)")
 
             val encodedCommand = encodeCommand(command)
@@ -315,18 +316,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun genCommand(fwdBckwdPower: Int): String {
-        // Generate command based on fwdBckwdPower
-        // Example: "f050" for forward with power 50, "b050" for backward with power 50
+    private fun genCommand(fwdBckwdPower: Int, leftRightAngle: Int): String {
+        // Generate command based on fwdBckwdPower and leftRightAngle
+        // fwdBckwdPower: -100 to +100 (forward/backward power)
+        // leftRightAngle: -90 to +90 (left/right steering angle)
+        // Command format: "f050+010" for forward with power 50 and angle 10,
+        // "b050-045" for backward with power 50 and angle -45
         return try {
-            if (fwdBckwdPower >= 0) {
-                "f${fwdBckwdPower.toString().padStart(3, '0')}"
-            } else {
-                "b${(-fwdBckwdPower).toString().padStart(3, '0')}"
-            }
+            val dir = if (fwdBckwdPower >= 0) 'f' else 'b'
+            val power = kotlin.math.abs(fwdBckwdPower).toString().padStart(3, '0')
+            val angleSign = if (leftRightAngle >= 0) "+" else "-"
+            val angle = kotlin.math.abs(leftRightAngle).toString().padStart(3, '0')
+            "$dir$power$angleSign$angle"
         } catch (e: Exception) {
             Log.e(TAG, "Exception in genCommand: ${e.message}", e)
-            "f000" // Default safe command
+            "f000+000" // Default safe command
         }
     }
 
@@ -519,6 +523,6 @@ private fun encodeCommand(command: String): ByteArray {
         byteArrayOf(0x06.toByte()) + commandBytes
     } catch (e: Exception) {
         Log.e("MainActivity", "Exception in encodeCommand: ${e.message}", e)
-        byteArrayOf(0x06.toByte()) + "f000".toByteArray() // Safe default
+        byteArrayOf(0x06.toByte()) + "f000+000".toByteArray() // Safe default
     }
 }
