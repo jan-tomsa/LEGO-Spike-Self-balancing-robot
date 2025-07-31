@@ -18,18 +18,21 @@ class MyScanCallback : ScanCallback {
     private val targetActivity: Context
     private var logMessage: (String) -> Unit = { _ -> }
     private var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
+    private var readyReceiver: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     private var bluetoothLeScanner: BluetoothLeScanner? = null
 
     constructor(
         logger: (String) -> Unit,
         bluetoothLeScanner: BluetoothLeScanner?,
         targetActivity: Context,
-        characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
+        characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit,
+        readyReceiver: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     ) {
         this.logMessage = logger
         this.bluetoothLeScanner = bluetoothLeScanner
         this.targetActivity = targetActivity
         this.characteristicSetter = characteristicSetter
+        this.readyReceiver = readyReceiver
     }
 
     /** * Callback for Bluetooth LE scan results.
@@ -79,7 +82,10 @@ class MyScanCallback : ScanCallback {
                 logToEditText(msg)
                 bluetoothLeScanner?.stopScan(this)
 
-                val callback = MyBluetoothGattCallback(logToEditText, characteristicSetter)
+                val callback = MyBluetoothGattCallback(
+                    logToEditText,
+                    characteristicSetter,
+                    readyReceiver)
 
                 // Connect to the GATT server on the device
                 device.connectGatt(this.targetActivity, false, callback)

@@ -15,14 +15,17 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
     private var logMessage: (String) -> Unit
 
     private var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
+    private val onReadyReceived: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     var readyReceived = false
 
     constructor(
         logger: (String) -> Unit,
-        characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
+        characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit,
+        readyReceiver: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     ) {
         this.logMessage = logger
         this.characteristicSetter = characteristicSetter
+        this.onReadyReceived = readyReceiver
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
@@ -135,22 +138,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
         logMessage("Received from device: $str")
         if (!readyReceived && str.contains("rdy")) {
             readyReceived = true
-            logMessage("'rdy' received, sending test command...")
-            // TODO: This should be pulled out to a separate function - in MainActivity probably
-            // Send test command after receiving 'rdy'
-            characteristic.writeType =
-                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-            // Send bytes: char 0x06 + string "f050" - forward with power of 50
-            val testCommand = byteArrayOf(
-                0x06,
-                'f'.code.toByte(),
-                '0'.code.toByte(),
-                '5'.code.toByte(),
-                '0'.code.toByte()
-            )
-            characteristic.setValue(testCommand)
-            val writeResult = gatt.writeCharacteristic(characteristic)
-            logMessage("Sent test command to device: $writeResult")
+            onReadyReceived(gatt, characteristic)
         }
     }
 

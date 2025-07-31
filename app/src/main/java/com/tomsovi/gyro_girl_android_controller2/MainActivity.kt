@@ -136,6 +136,32 @@ class MainActivity : ComponentActivity() {
         logMessage("###### Characteristic set: ${characteristic.uuid}")
     }
 
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
+    private fun readyReceiver(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic
+    ) {
+        this.gatt = gatt
+        this.characteristic = characteristic
+        Log.d("BLE", "Ready received")
+        logMessage("@@@@@@ Ready received @@@@@@")
+        logMessage("'rdy' received, sending test command...")
+        // Send test command after receiving 'rdy'
+        characteristic.writeType =
+            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        // Send bytes: char 0x06 + string "f050" - forward with power of 50
+        val testCommand = byteArrayOf(
+            0x06,
+            'f'.code.toByte(),
+            '0'.code.toByte(),
+            '5'.code.toByte(),
+            '0'.code.toByte()
+        )
+        characteristic.setValue(testCommand)
+        val writeResult = gatt.writeCharacteristic(characteristic)
+        logMessage("Sent test command to device: $writeResult")
+    }
+
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     private fun startBleConnection(logToEditText: (String) -> Unit) {
         logToEditText("Starting BLE scan...")
@@ -206,7 +232,8 @@ class MainActivity : ComponentActivity() {
                     logger = logToEditText,
                     bluetoothLeScanner,
                     this@MainActivity,
-                    characteristicSetter = this::characteristicSetter
+                    characteristicSetter = this::characteristicSetter,
+                    readyReceiver = this::readyReceiver
                 )
             }
             // Start the scan with the provided filters, settings and callback !!!!!!!!!!!!!!!!!!!!
