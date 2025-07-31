@@ -22,6 +22,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
+import kotlin.reflect.KFunction1
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
         private const val REQUEST_BLUETOOTH_PERMISSIONS = 1
     }
 
+    private lateinit var logger: KFunction1<String, Unit>
     private lateinit var gatt: BluetoothGatt
     private lateinit var characteristic: BluetoothGattCharacteristic
     private var bluetoothLeScanner: BluetoothLeScanner? = null
@@ -94,6 +96,8 @@ class MainActivity : ComponentActivity() {
             editTextTextMultiLine.append(msg + "\n")
         }
 
+        logger = ::logToEditText // Set the logger function
+
         // Initialize BLE scanner after Bluetooth check
         val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
         val bluetoothAdapter = bluetoothManager.adapter
@@ -134,6 +138,8 @@ class MainActivity : ComponentActivity() {
     ) {
         this.gatt = gatt
         this.characteristic = characteristic
+        Log.d("BLE", "Characteristic set: ${characteristic.uuid}")
+        logger("###### Characteristic set: ${characteristic.uuid}")
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
