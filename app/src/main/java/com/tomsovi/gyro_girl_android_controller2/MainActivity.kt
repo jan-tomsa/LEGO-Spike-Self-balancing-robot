@@ -13,6 +13,8 @@ import android.bluetooth.le.ScanSettings
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.Button
 import android.widget.EditText
@@ -27,135 +29,219 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val PYBRICKS_COMMAND_EVENT_CHAR_UUID = "c5f50002-8280-46da-89f4-6d8051e4aeef"
         const val HUB_NAME = "Spajk-brick"
+        private const val TAG = "MainActivity"
     }
 
     private lateinit var logMessage: KFunction1<String, Unit>
-    private lateinit var gatt: BluetoothGatt
-    private lateinit var characteristic: BluetoothGattCharacteristic
+    private var gatt: BluetoothGatt? = null
+    private var characteristic: BluetoothGattCharacteristic? = null
     private var bluetoothLeScanner: BluetoothLeScanner? = null
     private var scanCallback: ScanCallback? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private var fwdBckwdPower = 0 // Power for forward/backward movement
     private var leftRightAngle = 0 // Angle for left/right steering
+
+    // Track connection state to prevent operations on disconnected GATT
+    private var isConnected = false
+    private var isReady = false
 
     // Added: launcher for requesting multiple permissions
     @SuppressLint("MissingPermission")
     private val permissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-            val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
-            fun logToEditText(msg: String) {
-                editTextTextMultiLine.append(msg + "\n")
-            }
-            if (permissions.all { it.value }) {
-                // All permissions granted
-                startBleConnection(::logToEditText)
-            } else {
-                val msg = "Required Bluetooth permission was not granted."
-                Log.e("BLE", msg)
-                logToEditText(msg)
+            try {
+                val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
+                fun logToEditText(msg: String) {
+                    mainHandler.post {
+                        try {
+                            editTextTextMultiLine.append(msg + "\n")
+                            Log.d(TAG, msg)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Error logging to EditText: ${e.message}", e)
+                        }
+                    }
+                }
+                if (permissions.all { it.value }) {
+                    // All permissions granted
+                    logToEditText("All permissions granted, starting BLE connection...")
+                    startBleConnection(::logToEditText)
+                } else {
+                    val msg = "Required Bluetooth permission was not granted."
+                    Log.e(TAG, msg)
+                    logToEditText(msg)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Exception in permissions launcher: ${e.message}", e)
             }
         }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.layout) // use layout.xml
 
-        // Widget references
-        val btTest = findViewById<Button>(R.id.btConnect)
-        val btScan = findViewById<Button>(R.id.btScan) // New Scan button
-        val editTextText = findViewById<EditText>(R.id.editTextText)
-        val seekBar = findViewById<SeekBar>(R.id.seekBar)
-        val editTextText2 = findViewById<EditText>(R.id.editTextText2)
-        val seekBar2 = findViewById<SeekBar>(R.id.seekBar2)
-        val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
+        try {
+            setContentView(R.layout.layout) // use layout.xml
 
-        // Helper function for logging to EditText
-        fun logToEditText(msg: String) {
-            editTextTextMultiLine.append(msg + "\n")
-        }
+            // Widget references
+            val btTest = findViewById<Button>(R.id.btConnect)
+            val btScan = findViewById<Button>(R.id.btScan) // New Scan button
+            val editTextText = findViewById<EditText>(R.id.editTextText)
+            val seekBar = findViewById<SeekBar>(R.id.seekBar)
+            val editTextText2 = findViewById<EditText>(R.id.editTextText2)
+            val seekBar2 = findViewById<SeekBar>(R.id.seekBar2)
+            val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
 
-        logMessage = ::logToEditText // Set the logger function
-
-        // Check if required permissions are in the manifest
-        val manifestPerms = listOf(
-            Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.BLUETOOTH_CONNECT,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        )
-        val pm = packageManager
-        val manifestLog = manifestPerms.joinToString("\n") { perm ->
-            "$perm in manifest: " +
-                    (pm.getPackageInfo(
-                        packageName,
-                        PackageManager.GET_PERMISSIONS
-                    ).requestedPermissions?.contains(perm) == true)
-        }
-        logMessage("Manifest permissions check:\n$manifestLog\n")
-
-        // Check if location is enabled
-        val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
-        val isLocationEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-        logMessage("Location enabled: $isLocationEnabled\n")
-
-        // Initialize BLE scanner after Bluetooth check
-        val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
-        val bluetoothAdapter = bluetoothManager.adapter
-        if (bluetoothAdapter == null) {
-            logMessage("bluetoothAdapter is null in onCreate!\n")
-        } else if (!bluetoothAdapter.isEnabled) {
-            logToEditText("Bluetooth is not enabled in onCreate!\n")
-        } else {
-            bluetoothLeScanner = bluetoothAdapter.bluetoothLeScanner
-            if (bluetoothLeScanner == null) {
-                logMessage("bluetoothLeScanner is null in onCreate!\n")
+            // Helper function for logging to EditText with error handling
+            fun logToEditText(msg: String) {
+                mainHandler.post {
+                    try {
+                        editTextTextMultiLine.append(msg + "\n")
+                        Log.d(TAG, msg)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error logging to EditText: ${e.message}", e)
+                    }
+                }
             }
-        }
 
-        // When the button is clicked, set the text of the first EditText to "Hello World!"
-        btTest.setOnClickListener {
-            logMessage("Connecting...")
-            startBleConnection(::logToEditText)
-        }
+            logMessage = ::logToEditText // Set the logger function
 
-        // Scan button functionality: scan all BLE devices and display their names
-        btScan.setOnClickListener {
-            logMessage("Scanning for BLE devices...\n")
-            scanAllBleDevices { name, address ->
-                logMessage("Device: $name ($address)\n")
+            // Check if required permissions are in the manifest
+            val manifestPerms = listOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            )
+            val pm = packageManager
+            val manifestLog = manifestPerms.joinToString("\n") { perm ->
+                "$perm in manifest: " +
+                        (pm.getPackageInfo(
+                            packageName,
+                            PackageManager.GET_PERMISSIONS
+                        ).requestedPermissions?.contains(perm) == true)
             }
+            logMessage("Manifest permissions check:\n$manifestLog\n")
+
+            // Check if location is enabled
+            val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+            val isLocationEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                    locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            logMessage("Location enabled: $isLocationEnabled\n")
+
+            // Initialize BLE scanner after Bluetooth check
+            val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
+            val bluetoothAdapter = bluetoothManager.adapter
+            if (bluetoothAdapter == null) {
+                logMessage("bluetoothAdapter is null in onCreate!\n")
+            } else if (!bluetoothAdapter.isEnabled) {
+                logMessage("Bluetooth is not enabled in onCreate!\n")
+            } else {
+                bluetoothLeScanner = bluetoothAdapter.bluetoothLeScanner
+                if (bluetoothLeScanner == null) {
+                    logMessage("bluetoothLeScanner is null in onCreate!\n")
+                }
+            }
+
+            // When the button is clicked, set the text of the first EditText to "Hello World!"
+            btTest.setOnClickListener {
+                try {
+                    logMessage("Connect button clicked - Connecting...")
+                    startBleConnection(::logToEditText)
+                } catch (e: Exception) {
+                    logMessage("Exception in connect button click: ${e.message}")
+                    Log.e(TAG, "Exception in connect button click", e)
+                }
+            }
+
+            // Scan button functionality: scan all BLE devices and display their names
+            btScan.setOnClickListener {
+                try {
+                    logMessage("Scan button clicked - Scanning for BLE devices...\n")
+                    scanAllBleDevices { name, address ->
+                        logMessage("Device: $name ($address)\n")
+                    }
+                } catch (e: Exception) {
+                    logMessage("Exception in scan button click: ${e.message}")
+                    Log.e(TAG, "Exception in scan button click", e)
+                }
+            }
+
+            // Set up seekBar listener to update fwdBckwdPower
+            seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    try {
+                        fwdBckwdPower = (progress - 50) * 2
+                        editTextText.setText(fwdBckwdPower.toString())
+
+                        // Send command if connected and ready
+                        if (isConnected && isReady && fromUser) {
+                            sendMotorCommand()
+                        }
+                    } catch (e: Exception) {
+                        logMessage("Exception in seekBar1 change: ${e.message}")
+                        Log.e(TAG, "Exception in seekBar1 change", e)
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+
+            // Set up seekBar listener to update leftRightAngle
+            seekBar2.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    try {
+                        leftRightAngle = ((progress - 50) * (90.0 / 50)).toInt() // Scale to -90 to +90
+                        editTextText2.setText(leftRightAngle.toString())
+
+                        // Send command if connected and ready
+                        if (isConnected && isReady && fromUser) {
+                            sendMotorCommand()
+                        }
+                    } catch (e: Exception) {
+                        logMessage("Exception in seekBar2 change: ${e.message}")
+                        Log.e(TAG, "Exception in seekBar2 change", e)
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception in onCreate: ${e.message}", e)
         }
+    }
 
-        // Set up seekBar listener to update fwdBckwdPower
-        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                fwdBckwdPower = (progress - 50) * 2
-                editTextText.setText(fwdBckwdPower.toString())
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            // Clean up BLE resources
+            scanCallback?.let { callback ->
+                bluetoothLeScanner?.stopScan(callback)
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        // Set up seekBar listener to update leftRightAngle
-        seekBar2.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                leftRightAngle = ((progress - 50) * (90.0 / 50)).toInt() // Scale to -90 to +90
-                editTextText2.setText(leftRightAngle.toString())
+            gatt?.let { gattInstance ->
+                if (isConnected) {
+                    gattInstance.disconnect()
+                }
+                gattInstance.close()
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
+            logMessage("Resources cleaned up in onDestroy")
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception in onDestroy: ${e.message}", e)
+        }
     }
 
     private fun characteristicSetter(
         gatt: BluetoothGatt,
         characteristic: BluetoothGattCharacteristic
     ) {
-        this.gatt = gatt
-        this.characteristic = characteristic
-        Log.d("BLE", "Characteristic set: ${characteristic.uuid}")
-        logMessage("###### Characteristic set: ${characteristic.uuid}")
+        try {
+            this.gatt = gatt
+            this.characteristic = characteristic
+            Log.d(TAG, "Characteristic set: ${characteristic.uuid}")
+            logMessage("###### Characteristic set: ${characteristic.uuid}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception in characteristicSetter: ${e.message}", e)
+            logMessage("Exception in characteristicSetter: ${e.message}")
+        }
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
@@ -163,96 +249,166 @@ class MainActivity : ComponentActivity() {
         gatt: BluetoothGatt,
         characteristic: BluetoothGattCharacteristic
     ) {
-        Log.d("BLE", "Ready received")
-        logMessage("@@@@@@ Ready received @@@@@@")
-        logMessage("'rdy' received, sending test command...")
-        // Send test command after receiving 'rdy'
-        characteristic.writeType =
-            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-        // Send bytes: char 0x06 + string "f050" - forward with power of 50
-//        val command = "f050"
-        val command = genCommand(fwdBckwdPower)
-        logMessage("Generated command: $command")
-        val testCommand = encodeCommand(command)
-        characteristic.setValue(testCommand)
-        val writeResult = gatt.writeCharacteristic(characteristic)
-        logMessage("Sent test command to device: $writeResult")
+        try {
+            Log.d(TAG, "Ready received")
+            logMessage("@@@@@@ Ready received @@@@@@")
+            isReady = true
+
+            logMessage("'rdy' received, sending initial test command...")
+            sendMotorCommand()
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception in readyReceiver: ${e.message}", e)
+            logMessage("Exception in readyReceiver: ${e.message}")
+        }
+    }
+
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
+    private fun sendMotorCommand() {
+        try {
+            val currentGatt = gatt
+            val currentCharacteristic = characteristic
+
+            if (currentGatt == null) {
+                logMessage("Cannot send command: GATT is null")
+                return
+            }
+
+            if (currentCharacteristic == null) {
+                logMessage("Cannot send command: Characteristic is null")
+                return
+            }
+
+            if (!isConnected) {
+                logMessage("Cannot send command: Not connected")
+                return
+            }
+
+            if (!isReady) {
+                logMessage("Cannot send command: Device not ready")
+                return
+            }
+
+            // Set write type
+            currentCharacteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+
+            // Generate and encode command
+            val command = genCommand(fwdBckwdPower)
+            logMessage("Generated command: $command (power: $fwdBckwdPower, angle: $leftRightAngle)")
+
+            val encodedCommand = encodeCommand(command)
+            logMessage("Encoded command bytes: ${encodedCommand.joinToString { "0x%02x".format(it) }}")
+
+            // Set the value and write
+            currentCharacteristic.setValue(encodedCommand)
+            val writeResult = currentGatt.writeCharacteristic(currentCharacteristic)
+            logMessage("Write command result: $writeResult")
+
+            if (!writeResult) {
+                logMessage("WARNING: writeCharacteristic returned false")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception in sendMotorCommand: ${e.message}", e)
+            logMessage("Exception in sendMotorCommand: ${e.message}")
+        }
     }
 
     private fun genCommand(fwdBckwdPower: Int): String {
         // Generate command based on fwdBckwdPower
         // Example: "f050" for forward with power 50, "b050" for backward with power 50
-        // This is a placeholder implementation, adjust as needed
-        if (fwdBckwdPower >= 0) {
-            return "f${fwdBckwdPower.toString().padStart(3, '0')}"
+        return try {
+            if (fwdBckwdPower >= 0) {
+                "f${fwdBckwdPower.toString().padStart(3, '0')}"
+            } else {
+                "b${(-fwdBckwdPower).toString().padStart(3, '0')}"
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception in genCommand: ${e.message}", e)
+            "f000" // Default safe command
         }
-        return "b${(-fwdBckwdPower).toString().padStart(3, '0')}"
+    }
+
+    // Connection state change handler
+    fun onConnectionStateChanged(connected: Boolean) {
+        isConnected = connected
+        if (!connected) {
+            isReady = false
+        }
+        logMessage("Connection state changed: connected=$connected, ready=$isReady")
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     private fun startBleConnection(logToEditText: (String) -> Unit) {
-        logToEditText("Starting BLE scan...")
-        if (bluetoothLeScanner == null) {
-            val msg = "bluetoothLeScanner is null!"
-            Log.e("BLE", msg)
-            logToEditText(msg)
-            return
-        }
-        // Stop any previous scan before starting a new one
-        if (scanCallback != null) {
-            bluetoothLeScanner?.stopScan(scanCallback)
-            logToEditText("Previous scan stopped by stopScan.")
-        }
-        val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as? BluetoothManager
-        val bluetoothAdapter = bluetoothManager?.adapter
-        if (bluetoothAdapter == null) {
-            val msg = "bluetoothAdapter is null!"
-            Log.e("BLE", msg)
-            logToEditText(msg)
-            return
-        }
-        if (!bluetoothAdapter.isEnabled) {
-            val msg = "Bluetooth is not enabled!"
-            Log.e("BLE", msg)
-            logToEditText(msg)
-            return
-        }
-        val hasScanPerm = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.BLUETOOTH_SCAN
-        ) == PackageManager.PERMISSION_GRANTED
-        val hasConnectPerm = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.BLUETOOTH_CONNECT
-        ) == PackageManager.PERMISSION_GRANTED
-        logMessage("BLUETOOTH_SCAN permission: $hasScanPerm, BLUETOOTH_CONNECT permission: $hasConnectPerm")
-        if (!hasScanPerm || !hasConnectPerm) {
-            val msg = "Insufficient permissions for BLE scan!"
-            Log.e("BLE", msg)
-            logToEditText(msg)
-            return
-        }
-        logMessage("Runtime permissions check:")
-        val perms = listOf(
-            Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.BLUETOOTH_CONNECT,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        )
-        perms.forEach {
-            logToEditText(
-                "$it: " + (ContextCompat.checkSelfPermission(
-                    this,
-                    it
-                ) == PackageManager.PERMISSION_GRANTED)
-            )
-        }
-        logMessage("Calling bluetoothLeScanner.startScan with settings...")
         try {
+            logToEditText("Starting BLE scan...")
+            if (bluetoothLeScanner == null) {
+                val msg = "bluetoothLeScanner is null!"
+                Log.e(TAG, msg)
+                logToEditText(msg)
+                return
+            }
+
+            // Stop any previous scan before starting a new one
+            if (scanCallback != null) {
+                bluetoothLeScanner?.stopScan(scanCallback)
+                logToEditText("Previous scan stopped by stopScan.")
+            }
+
+            val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as? BluetoothManager
+            val bluetoothAdapter = bluetoothManager?.adapter
+            if (bluetoothAdapter == null) {
+                val msg = "bluetoothAdapter is null!"
+                Log.e(TAG, msg)
+                logToEditText(msg)
+                return
+            }
+
+            if (!bluetoothAdapter.isEnabled) {
+                val msg = "Bluetooth is not enabled!"
+                Log.e(TAG, msg)
+                logToEditText(msg)
+                return
+            }
+
+            val hasScanPerm = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.BLUETOOTH_SCAN
+            ) == PackageManager.PERMISSION_GRANTED
+            val hasConnectPerm = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ) == PackageManager.PERMISSION_GRANTED
+            logMessage("BLUETOOTH_SCAN permission: $hasScanPerm, BLUETOOTH_CONNECT permission: $hasConnectPerm")
+
+            if (!hasScanPerm || !hasConnectPerm) {
+                val msg = "Insufficient permissions for BLE scan!"
+                Log.e(TAG, msg)
+                logToEditText(msg)
+                return
+            }
+
+            logMessage("Runtime permissions check:")
+            val perms = listOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+            perms.forEach {
+                logToEditText(
+                    "$it: " + (ContextCompat.checkSelfPermission(
+                        this,
+                        it
+                    ) == PackageManager.PERMISSION_GRANTED)
+                )
+            }
+
+            logMessage("Calling bluetoothLeScanner.startScan with settings...")
+
             val scanFilters = listOf<ScanFilter>()
             val scanSettings = ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .build()
+
             if (scanCallback == null) {
                 // SUPER IMPORTANT CALLBACK INITIALIZATION
                 scanCallback = MyScanCallback(
@@ -263,77 +419,102 @@ class MainActivity : ComponentActivity() {
                     readyReceiver = this::readyReceiver
                 )
             }
-            // Start the scan with the provided filters, settings and callback !!!!!!!!!!!!!!!!!!!!
+
+            // Start the scan with the provided filters, settings and callback
             bluetoothLeScanner?.startScan(scanFilters, scanSettings, scanCallback!!)
             logMessage("startScan (with settings) called.")
         } catch (e: Exception) {
             val msg = "Exception during startScan: ${e.message}"
-            Log.e("BLE", msg, e)
+            Log.e(TAG, msg, e)
             logMessage(msg)
         }
     }
 
-    //// END OF MAIN ACTIVITY CODE ////
-
     private fun requestBluetoothPermissionsIfNeeded() {
-        val permissions = mutableListOf(
-            Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.BLUETOOTH_CONNECT
-        )
-        val notGranted = permissions.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (notGranted.isNotEmpty()) {
-            // Use the new launcher instead of ActivityCompat.requestPermissions
-            permissionsLauncher.launch(notGranted.toTypedArray())
+        try {
+            val permissions = mutableListOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT
+            )
+            val notGranted = permissions.filter {
+                ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+            }
+            if (notGranted.isNotEmpty()) {
+                // Use the new launcher instead of ActivityCompat.requestPermissions
+                permissionsLauncher.launch(notGranted.toTypedArray())
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception in requestBluetoothPermissionsIfNeeded: ${e.message}", e)
         }
     }
 
     // Scan all BLE devices and call onDeviceFound for each found device
     @SuppressLint("MissingPermission")
     private fun scanAllBleDevices(onDeviceFound: (name: String, address: String) -> Unit) {
-        if (bluetoothLeScanner == null) {
-            onDeviceFound("bluetoothLeScanner is null!", "")
-            return
-        }
-        // Stop any previous scan
-        if (scanCallback != null) {
-            bluetoothLeScanner?.stopScan(scanCallback)
-        }
-        scanCallback = object : ScanCallback() {
-            override fun onScanResult(callbackType: Int, result: ScanResult?) {
-                super.onScanResult(callbackType, result)
-                val device = result?.device
-                val name = device?.name ?: "(no name)"
-                val address = device?.address ?: ""
-                onDeviceFound(name, address)
+        try {
+            if (bluetoothLeScanner == null) {
+                onDeviceFound("bluetoothLeScanner is null!", "")
+                return
             }
 
-            override fun onBatchScanResults(results: List<ScanResult?>) {
-                super.onBatchScanResults(results)
-                for (result in results) {
-                    val device = result?.device
-                    val name = device?.name ?: "(no name)"
-                    val address = device?.address ?: ""
-                    onDeviceFound(name, address)
+            // Stop any previous scan
+            if (scanCallback != null) {
+                bluetoothLeScanner?.stopScan(scanCallback)
+            }
+
+            scanCallback = object : ScanCallback() {
+                override fun onScanResult(callbackType: Int, result: ScanResult?) {
+                    super.onScanResult(callbackType, result)
+                    try {
+                        val device = result?.device
+                        val name = device?.name ?: "(no name)"
+                        val address = device?.address ?: ""
+                        onDeviceFound(name, address)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Exception in scan onScanResult: ${e.message}", e)
+                        onDeviceFound("Error: ${e.message}", "")
+                    }
+                }
+
+                override fun onBatchScanResults(results: List<ScanResult?>) {
+                    super.onBatchScanResults(results)
+                    try {
+                        for (result in results) {
+                            val device = result?.device
+                            val name = device?.name ?: "(no name)"
+                            val address = device?.address ?: ""
+                            onDeviceFound(name, address)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Exception in scan onBatchScanResults: ${e.message}", e)
+                        onDeviceFound("Error: ${e.message}", "")
+                    }
+                }
+
+                override fun onScanFailed(errorCode: Int) {
+                    super.onScanFailed(errorCode)
+                    onDeviceFound("Scan failed: $errorCode", "")
                 }
             }
 
-            override fun onScanFailed(errorCode: Int) {
-                super.onScanFailed(errorCode)
-                onDeviceFound("Scan failed: $errorCode", "")
-            }
+            val scanSettings = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build()
+            bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception in scanAllBleDevices: ${e.message}", e)
+            onDeviceFound("Exception: ${e.message}", "")
         }
-        val scanSettings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-            .build()
-        bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
     }
-
 }
 
 private fun encodeCommand(command: String): ByteArray {
-    // Compose byte array: 0x06 followed by bytes of the command string
-    val commandBytes = command.toByteArray()
-    return byteArrayOf(0x06) + commandBytes
+    return try {
+        // Compose byte array: 0x06 followed by bytes of the command string
+        val commandBytes = command.toByteArray()
+        byteArrayOf(0x06.toByte()) + commandBytes
+    } catch (e: Exception) {
+        Log.e("MainActivity", "Exception in encodeCommand: ${e.message}", e)
+        byteArrayOf(0x06.toByte()) + "f000".toByteArray() // Safe default
+    }
 }
