@@ -3,10 +3,7 @@ package com.tomsovi.gyro_girl_android_controller2
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothGatt
-import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
-import android.bluetooth.BluetoothGattDescriptor
-import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
@@ -14,15 +11,13 @@ import android.content.Context
 import android.util.Log
 import androidx.annotation.RequiresPermission
 import com.tomsovi.gyro_girl_android_controller2.MainActivity.Companion.HUB_NAME
-import com.tomsovi.gyro_girl_android_controller2.MainActivity.Companion.PYBRICKS_COMMAND_EVENT_CHAR_UUID
-import java.util.UUID
 
 class MyScanCallback : ScanCallback {
     private lateinit var characteristic: BluetoothGattCharacteristic
     private lateinit var gatt: BluetoothGatt
     private val targetActivity: Context
     private var logToEditText: (String) -> Unit = { _ -> }
-    private lateinit var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
+    private var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     private var bluetoothLeScanner: BluetoothLeScanner? = null
 
     constructor(

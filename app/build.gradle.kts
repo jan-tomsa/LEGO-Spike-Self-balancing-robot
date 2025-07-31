@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "com.tomsovi.gyro_girl_android_controller2"
-        minSdk = 29
+        minSdk = 31
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"

@@ -12,9 +12,9 @@ import java.util.UUID
 
 class MyBluetoothGattCallback: BluetoothGattCallback {
 
-    private lateinit var logToEditText: (String) -> Unit
+    private var logToEditText: (String) -> Unit
 
-    private  lateinit var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
+    private var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     var readyReceived = false
 
     constructor(

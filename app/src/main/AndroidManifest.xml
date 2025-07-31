@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Oprávnění pro Bluetooth -->
+    <!-- Permissions for Bluetooth -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Pro Android 12+ je potřeba BLUETOOTH_SCAN a BLUETOOTH_CONNECT -->
+    <!-- For Android 12+ BLUETOOTH_SCAN and BLUETOOTH_CONNECT is needed -->
 
     <application
         android:allowBackup="true"
