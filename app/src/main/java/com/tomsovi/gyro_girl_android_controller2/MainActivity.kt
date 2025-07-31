@@ -141,8 +141,6 @@ class MainActivity : ComponentActivity() {
         gatt: BluetoothGatt,
         characteristic: BluetoothGattCharacteristic
     ) {
-        this.gatt = gatt
-        this.characteristic = characteristic
         Log.d("BLE", "Ready received")
         logMessage("@@@@@@ Ready received @@@@@@")
         logMessage("'rdy' received, sending test command...")
@@ -150,13 +148,7 @@ class MainActivity : ComponentActivity() {
         characteristic.writeType =
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         // Send bytes: char 0x06 + string "f050" - forward with power of 50
-        val testCommand = byteArrayOf(
-            0x06,
-            'f'.code.toByte(),
-            '0'.code.toByte(),
-            '5'.code.toByte(),
-            '0'.code.toByte()
-        )
+        val testCommand = encodeCommand("f050")
         characteristic.setValue(testCommand)
         val writeResult = gatt.writeCharacteristic(characteristic)
         logMessage("Sent test command to device: $writeResult")
@@ -303,4 +295,10 @@ class MainActivity : ComponentActivity() {
         bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
     }
 
+}
+
+private fun encodeCommand(command: String): ByteArray {
+    // Compose byte array: 0x06 followed by bytes of the command string
+    val commandBytes = command.toByteArray()
+    return byteArrayOf(0x06) + commandBytes
 }
