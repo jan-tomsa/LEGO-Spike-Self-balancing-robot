@@ -1,5 +1,6 @@
 # Interactive PC communication with a Pybricks hub - PC side
 # This program runs on the PC and sends commands to a hub based on arrow key input.
+# Protocol: 8 bytes: 1 letter + 3 digits (power) + 1 sign (+/-) + 3 digits (angle)
 # https://pybricks.com/projects/tutorials/wireless/hub-to-device/pc-communication/
 
 # SPDX-License-Identifier: MIT

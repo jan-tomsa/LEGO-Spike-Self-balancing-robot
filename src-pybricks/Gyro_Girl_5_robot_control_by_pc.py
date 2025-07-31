@@ -1,6 +1,8 @@
-# Gyro Girl v4 - robot
+# Gyro Girl v5 - robot
 # Motors: left = C, right = E
 # Color sensor = A
+# Protocol: 8 bytes: 1 letter + 3 digits (power) + 1 sign (+/-) + 3 digits (angle)
+
 from pybricks.hubs import ThisHub
 from pybricks.pupdevices import Motor, ColorSensor
 from pybricks.parameters import Port, Direction, Stop, Color, Icon, Side
