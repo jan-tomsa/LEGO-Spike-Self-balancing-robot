@@ -59,6 +59,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.layout) // use layout.xml
 
+        // Widget references
+        val btTest = findViewById<Button>(R.id.btConnect)
+        val btScan = findViewById<Button>(R.id.btScan) // New Scan button
+        val editTextText = findViewById<EditText>(R.id.editTextText)
+        val seekBar = findViewById<SeekBar>(R.id.seekBar)
+        val editTextText2 = findViewById<EditText>(R.id.editTextText2)
+        val seekBar2 = findViewById<SeekBar>(R.id.seekBar2)
+        val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
+
+        // Helper function for logging to EditText
+        fun logToEditText(msg: String) {
+            editTextTextMultiLine.append(msg + "\n")
+        }
+
+        logger = ::logToEditText // Set the logger function
+
         // Check if required permissions are in the manifest
         val manifestPerms = listOf(
             Manifest.permission.BLUETOOTH_SCAN,
@@ -73,46 +89,27 @@ class MainActivity : ComponentActivity() {
                         PackageManager.GET_PERMISSIONS
                     ).requestedPermissions?.contains(perm) == true)
         }
-        val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
-        editTextTextMultiLine.append("Manifest permissions check:\n$manifestLog\n")
+        logToEditText("Manifest permissions check:\n$manifestLog\n")
 
         // Check if location is enabled
         val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         val isLocationEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
                 locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-        editTextTextMultiLine.append("Location enabled: $isLocationEnabled\n")
-
-        val btTest = findViewById<Button>(R.id.btConnect)
-        val btScan = findViewById<Button>(R.id.btScan) // New Scan button
-        val editTextText = findViewById<EditText>(R.id.editTextText)
-        val seekBar = findViewById<SeekBar>(R.id.seekBar)
-        val editTextText2 = findViewById<EditText>(R.id.editTextText2)
-        val seekBar2 = findViewById<SeekBar>(R.id.seekBar2)
-//        val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
-
-        // Helper function for logging to EditText
-        fun logToEditText(msg: String) {
-            editTextTextMultiLine.append(msg + "\n")
-        }
-
-        logger = ::logToEditText // Set the logger function
+        logToEditText("Location enabled: $isLocationEnabled\n")
 
         // Initialize BLE scanner after Bluetooth check
         val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
         val bluetoothAdapter = bluetoothManager.adapter
         if (bluetoothAdapter == null) {
-            editTextTextMultiLine.append("bluetoothAdapter is null in onCreate!\n")
+            logToEditText("bluetoothAdapter is null in onCreate!\n")
         } else if (!bluetoothAdapter.isEnabled) {
-            editTextTextMultiLine.append("Bluetooth is not enabled in onCreate!\n")
+            logToEditText("Bluetooth is not enabled in onCreate!\n")
         } else {
             bluetoothLeScanner = bluetoothAdapter.bluetoothLeScanner
             if (bluetoothLeScanner == null) {
-                editTextTextMultiLine.append("bluetoothLeScanner is null in onCreate!\n")
+                logToEditText("bluetoothLeScanner is null in onCreate!\n")
             }
         }
-
-        // Start scan at activity start
-        // startBleScan(::logToEditText)
 
         // When the button is clicked, set the text of the first EditText to "Hello World!"
         btTest.setOnClickListener {
@@ -124,9 +121,9 @@ class MainActivity : ComponentActivity() {
 
         // Scan button functionality: scan all BLE devices and display their names
         btScan.setOnClickListener {
-            editTextTextMultiLine.append("Scanning for BLE devices...\n")
+            logToEditText("Scanning for BLE devices...\n")
             scanAllBleDevices { name, address ->
-                editTextTextMultiLine.append("Device: $name ($address)\n")
+                logToEditText("Device: $name ($address)\n")
             }
         }
     }
