@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
 
                         // Send command if connected and ready
                         if (isConnected && isReady && fromUser) {
-                            sendMotorCommand()
+                            // sendMotorCommand() // TODO not implemented yet
                         }
                     } catch (e: Exception) {
                         logMessage("Exception in seekBar2 change: ${e.message}")

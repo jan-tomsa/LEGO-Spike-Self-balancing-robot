@@ -19,6 +19,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
         private const val TAG = "MyBluetoothGattCallback"
     }
 
+    private val extendedDebugEnabled: Boolean = false // Set to true for more detailed logging
     private var logMessage: (String) -> Unit
     private var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     private val onReadyReceived: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
@@ -302,8 +303,11 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
             }
 
             // Log raw bytes for debugging
-            val hexBytes = value.joinToString(" ") { "0x%02x".format(it) }
-            logMessage("Raw bytes received: $hexBytes")
+            if (extendedDebugEnabled) {
+                val hexBytes = value.joinToString(" ") { "0x%02x".format(it) }
+                logMessage("Raw bytes received: $hexBytes")
+                Log.d(TAG, "Raw bytes received: $hexBytes")
+            }
 
             // Try to decode as UTF-8 string
             val str = try {
