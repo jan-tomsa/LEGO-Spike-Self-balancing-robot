@@ -12,7 +12,6 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.pm.PackageManager
 import android.location.LocationManager
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.widget.Button
@@ -35,6 +34,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var characteristic: BluetoothGattCharacteristic
     private var bluetoothLeScanner: BluetoothLeScanner? = null
     private var scanCallback: ScanCallback? = null
+
+    private var fwdBckwdPower = 0 // Power for forward/backward movement
+    private var leftRightAngle = 0 // Angle for left/right steering
 
     // Added: launcher for requesting multiple permissions
     @SuppressLint("MissingPermission")
@@ -124,6 +126,26 @@ class MainActivity : ComponentActivity() {
                 logMessage("Device: $name ($address)\n")
             }
         }
+
+        // Set up seekBar listener to update fwdBckwdPower
+        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                fwdBckwdPower = (progress - 50) * 2
+                editTextText.setText(fwdBckwdPower.toString())
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        // Set up seekBar listener to update leftRightAngle
+        seekBar2.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                leftRightAngle = ((progress - 50) * (90.0 / 50)).toInt() // Scale to -90 to +90
+                editTextText2.setText(leftRightAngle.toString())
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
     }
 
     private fun characteristicSetter(
@@ -148,10 +170,23 @@ class MainActivity : ComponentActivity() {
         characteristic.writeType =
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         // Send bytes: char 0x06 + string "f050" - forward with power of 50
-        val testCommand = encodeCommand("f050")
+//        val command = "f050"
+        val command = genCommand(fwdBckwdPower)
+        logMessage("Generated command: $command")
+        val testCommand = encodeCommand(command)
         characteristic.setValue(testCommand)
         val writeResult = gatt.writeCharacteristic(characteristic)
         logMessage("Sent test command to device: $writeResult")
+    }
+
+    private fun genCommand(fwdBckwdPower: Int): String {
+        // Generate command based on fwdBckwdPower
+        // Example: "f050" for forward with power 50, "b050" for backward with power 50
+        // This is a placeholder implementation, adjust as needed
+        if (fwdBckwdPower >= 0) {
+            return "f${fwdBckwdPower.toString().padStart(3, '0')}"
+        }
+        return "b${(-fwdBckwdPower).toString().padStart(3, '0')}"
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
