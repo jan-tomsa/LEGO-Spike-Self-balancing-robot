@@ -16,17 +16,17 @@ class MyScanCallback : ScanCallback {
     private lateinit var characteristic: BluetoothGattCharacteristic
     private lateinit var gatt: BluetoothGatt
     private val targetActivity: Context
-    private var logToEditText: (String) -> Unit = { _ -> }
+    private var logMessage: (String) -> Unit = { _ -> }
     private var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     private var bluetoothLeScanner: BluetoothLeScanner? = null
 
     constructor(
-        logToEditText: (String) -> Unit,
+        logger: (String) -> Unit,
         bluetoothLeScanner: BluetoothLeScanner?,
         targetActivity: Context,
         characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     ) {
-        this.logToEditText = logToEditText
+        this.logMessage = logger
         this.bluetoothLeScanner = bluetoothLeScanner
         this.targetActivity = targetActivity
         this.characteristicSetter = characteristicSetter
@@ -36,37 +36,37 @@ class MyScanCallback : ScanCallback {
      * This class extends ScanCallback to handle scan results and scan failures.
      * It logs the results to an EditText view.
      * @param bluetoothLeScanner The Bluetooth LE scanner to use for scanning.
-     * @param logToEditText A lambda function to log messages to an EditText view.
+     * @param logMessage A lambda function to log messages to an EditText view.
      */
 
     @RequiresPermission(allOf = [Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT])
     override fun onScanResult(callbackType: Int, result: ScanResult?) {
-        logToEditText("onScanResult callback called!")
+        logMessage("onScanResult callback called!")
         super.onScanResult(callbackType, result)
         if (result == null) {
-            logToEditText("ScanResult is null!")
+            logMessage("ScanResult is null!")
         } else {
             val name = result.device?.name ?: "(no name)"
-            logToEditText("Device found: ${result.device?.address} name: $name")
+            logMessage("Device found: ${result.device?.address} name: $name")
         }
-        result?.device?.let(scanForDevice(this.bluetoothLeScanner, logToEditText))
+        result?.device?.let(scanForDevice(this.bluetoothLeScanner, logMessage))
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     override fun onBatchScanResults(results: List<ScanResult?>) {
-        logToEditText("onBatchScanResults callback called! Count: ${results.size}")
+        logMessage("onBatchScanResults callback called! Count: ${results.size}")
         for (result in results) {
             val name = result?.device?.name ?: "(no name)"
-            logToEditText("Batch: ${result?.device?.address} name: $name")
+            logMessage("Batch: ${result?.device?.address} name: $name")
         }
     }
 
     override fun onScanFailed(errorCode: Int) {
-        logToEditText("onScanFailed callback called!")
+        logMessage("onScanFailed callback called!")
         super.onScanFailed(errorCode)
         val msg = "Scan failed: $errorCode"
         Log.e("BLE", msg)
-        logToEditText(msg)
+        logMessage(msg)
     }
 
     @SuppressLint("MissingPermission")

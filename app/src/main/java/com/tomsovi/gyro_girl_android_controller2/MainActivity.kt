@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
         const val HUB_NAME = "Spajk-brick"
     }
 
-    private lateinit var logger: KFunction1<String, Unit>
+    private lateinit var logMessage: KFunction1<String, Unit>
     private lateinit var gatt: BluetoothGatt
     private lateinit var characteristic: BluetoothGattCharacteristic
     private var bluetoothLeScanner: BluetoothLeScanner? = null
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
             editTextTextMultiLine.append(msg + "\n")
         }
 
-        logger = ::logToEditText // Set the logger function
+        logMessage = ::logToEditText // Set the logger function
 
         // Check if required permissions are in the manifest
         val manifestPerms = listOf(
@@ -89,41 +89,39 @@ class MainActivity : ComponentActivity() {
                         PackageManager.GET_PERMISSIONS
                     ).requestedPermissions?.contains(perm) == true)
         }
-        logToEditText("Manifest permissions check:\n$manifestLog\n")
+        logMessage("Manifest permissions check:\n$manifestLog\n")
 
         // Check if location is enabled
         val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         val isLocationEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
                 locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-        logToEditText("Location enabled: $isLocationEnabled\n")
+        logMessage("Location enabled: $isLocationEnabled\n")
 
         // Initialize BLE scanner after Bluetooth check
         val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
         val bluetoothAdapter = bluetoothManager.adapter
         if (bluetoothAdapter == null) {
-            logToEditText("bluetoothAdapter is null in onCreate!\n")
+            logMessage("bluetoothAdapter is null in onCreate!\n")
         } else if (!bluetoothAdapter.isEnabled) {
             logToEditText("Bluetooth is not enabled in onCreate!\n")
         } else {
             bluetoothLeScanner = bluetoothAdapter.bluetoothLeScanner
             if (bluetoothLeScanner == null) {
-                logToEditText("bluetoothLeScanner is null in onCreate!\n")
+                logMessage("bluetoothLeScanner is null in onCreate!\n")
             }
         }
 
         // When the button is clicked, set the text of the first EditText to "Hello World!"
         btTest.setOnClickListener {
-            // editTextText.setText("Hello World!")
-            // editTextText2.setText(PYBRICKS_COMMAND_EVENT_CHAR_UUID)
-            logToEditText("Connecting...")
+            logMessage("Connecting...")
             startBleConnection(::logToEditText)
         }
 
         // Scan button functionality: scan all BLE devices and display their names
         btScan.setOnClickListener {
-            logToEditText("Scanning for BLE devices...\n")
+            logMessage("Scanning for BLE devices...\n")
             scanAllBleDevices { name, address ->
-                logToEditText("Device: $name ($address)\n")
+                logMessage("Device: $name ($address)\n")
             }
         }
     }
@@ -135,7 +133,7 @@ class MainActivity : ComponentActivity() {
         this.gatt = gatt
         this.characteristic = characteristic
         Log.d("BLE", "Characteristic set: ${characteristic.uuid}")
-        logger("###### Characteristic set: ${characteristic.uuid}")
+        logMessage("###### Characteristic set: ${characteristic.uuid}")
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
@@ -174,14 +172,14 @@ class MainActivity : ComponentActivity() {
             this,
             Manifest.permission.BLUETOOTH_CONNECT
         ) == PackageManager.PERMISSION_GRANTED
-        logToEditText("BLUETOOTH_SCAN permission: $hasScanPerm, BLUETOOTH_CONNECT permission: $hasConnectPerm")
+        logMessage("BLUETOOTH_SCAN permission: $hasScanPerm, BLUETOOTH_CONNECT permission: $hasConnectPerm")
         if (!hasScanPerm || !hasConnectPerm) {
             val msg = "Insufficient permissions for BLE scan!"
             Log.e("BLE", msg)
             logToEditText(msg)
             return
         }
-        logToEditText("Runtime permissions check:")
+        logMessage("Runtime permissions check:")
         val perms = listOf(
             Manifest.permission.BLUETOOTH_SCAN,
             Manifest.permission.BLUETOOTH_CONNECT,
@@ -196,7 +194,7 @@ class MainActivity : ComponentActivity() {
                 ) == PackageManager.PERMISSION_GRANTED)
             )
         }
-        logToEditText("Calling bluetoothLeScanner.startScan with settings...")
+        logMessage("Calling bluetoothLeScanner.startScan with settings...")
         try {
             val scanFilters = listOf<ScanFilter>()
             val scanSettings = ScanSettings.Builder()
@@ -205,7 +203,7 @@ class MainActivity : ComponentActivity() {
             if (scanCallback == null) {
                 // SUPER IMPORTANT CALLBACK INITIALIZATION
                 scanCallback = MyScanCallback(
-                    logToEditText = logToEditText,
+                    logger = logToEditText,
                     bluetoothLeScanner,
                     this@MainActivity,
                     characteristicSetter = this::characteristicSetter
@@ -213,11 +211,11 @@ class MainActivity : ComponentActivity() {
             }
             // Start the scan with the provided filters, settings and callback !!!!!!!!!!!!!!!!!!!!
             bluetoothLeScanner?.startScan(scanFilters, scanSettings, scanCallback!!)
-            logToEditText("startScan (with settings) called.")
+            logMessage("startScan (with settings) called.")
         } catch (e: Exception) {
             val msg = "Exception during startScan: ${e.message}"
             Log.e("BLE", msg, e)
-            logToEditText(msg)
+            logMessage(msg)
         }
     }
 
@@ -228,9 +226,6 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.BLUETOOTH_SCAN,
             Manifest.permission.BLUETOOTH_CONNECT
         )
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
         val notGranted = permissions.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }

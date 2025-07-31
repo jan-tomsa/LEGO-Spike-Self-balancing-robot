@@ -12,16 +12,16 @@ import java.util.UUID
 
 class MyBluetoothGattCallback: BluetoothGattCallback {
 
-    private var logToEditText: (String) -> Unit
+    private var logMessage: (String) -> Unit
 
     private var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     var readyReceived = false
 
     constructor(
-        logToEditText: (String) -> Unit,
+        logger: (String) -> Unit,
         characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     ) {
-        this.logToEditText = logToEditText
+        this.logMessage = logger
         this.characteristicSetter = characteristicSetter
     }
 
@@ -33,10 +33,10 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
     ) {
         super.onConnectionStateChange(gatt, status, newState)
         if (newState == BluetoothProfile.STATE_CONNECTED) {
-            logToEditText("Connected to GATT server, discovering services...")
+            logMessage("Connected to GATT server, discovering services...")
             gatt.discoverServices()
         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-            logToEditText("Disconnected from GATT server.")
+            logMessage("Disconnected from GATT server.")
             gatt.close()
         }
     }
@@ -48,7 +48,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
     ) {
         super.onServicesDiscovered(gatt, status)
         if (status == BluetoothGatt.GATT_SUCCESS) {
-            logToEditText("Services discovered.")
+            logMessage("Services discovered.")
             val service = gatt.services.find { s ->
                 s.characteristics.any { c ->
                     c.uuid.toString()
@@ -56,7 +56,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
                 }
             }
             if (service == null) {
-                logToEditText("Service with characteristic $PYBRICKS_COMMAND_EVENT_CHAR_UUID not found.")
+                logMessage("Service with characteristic $PYBRICKS_COMMAND_EVENT_CHAR_UUID not found.")
                 gatt.disconnect()
                 return
             }
@@ -66,7 +66,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
                     .equals(PYBRICKS_COMMAND_EVENT_CHAR_UUID, ignoreCase = true)
             }
             if (characteristic == null) {
-                logToEditText("Characteristic $PYBRICKS_COMMAND_EVENT_CHAR_UUID not found.")
+                logMessage("Characteristic $PYBRICKS_COMMAND_EVENT_CHAR_UUID not found.")
                 gatt.disconnect()
                 return
             }
@@ -76,9 +76,9 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
                 (props and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
             val canNotify =
                 (props and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
-            logToEditText("Characteristic properties: $props (WRITE=$canWrite, NOTIFY=$canNotify)")
+            logMessage("Characteristic properties: $props (WRITE=$canWrite, NOTIFY=$canNotify)")
             if (!canWrite) {
-                logToEditText("Characteristic is not writable!")
+                logMessage("Characteristic is not writable!")
                 gatt.disconnect()
                 return
             }
@@ -88,7 +88,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
                 characteristicSetter(gatt, characteristic)
                 val setNotify =
                     gatt.setCharacteristicNotification(characteristic, true)
-                logToEditText("Set notification: $setNotify")
+                logMessage("Set notification: $setNotify")
                 // Descriptor for enabling notification (standard CCCD)
                 val cccd =
                     characteristic.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
@@ -98,11 +98,11 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
                     gatt.writeDescriptor(cccd)
                 }
             } else {
-                logToEditText("Characteristic does not support NOTIFY, cannot wait for 'rdy'.")
+                logMessage("Characteristic does not support NOTIFY, cannot wait for 'rdy'.")
                 gatt.disconnect()
             }
         } else {
-            logToEditText("Service discovery failed with status $status")
+            logMessage("Service discovery failed with status $status")
             gatt.disconnect()
         }
     }
@@ -116,9 +116,9 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
     ) {
         super.onDescriptorWrite(gatt, descriptor, status)
         if (status == BluetoothGatt.GATT_SUCCESS) {
-            logToEditText("Notification enabled, waiting for 'rdy' from device...")
+            logMessage("Notification enabled, waiting for 'rdy' from device...")
         } else {
-            logToEditText("Failed to enable notifications, status: $status")
+            logMessage("Failed to enable notifications, status: $status")
             gatt.disconnect()
         }
     }
@@ -132,10 +132,10 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
         super.onCharacteristicChanged(gatt, characteristic)
         val value = characteristic.value
         val str = value?.toString(Charsets.UTF_8) ?: ""
-        logToEditText("Received from device: $str")
+        logMessage("Received from device: $str")
         if (!readyReceived && str.contains("rdy")) {
             readyReceived = true
-            logToEditText("'rdy' received, sending test command...")
+            logMessage("'rdy' received, sending test command...")
             // TODO: This should be pulled out to a separate function - in MainActivity probably
             // Send test command after receiving 'rdy'
             characteristic.writeType =
@@ -150,7 +150,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
             )
             characteristic.setValue(testCommand)
             val writeResult = gatt.writeCharacteristic(characteristic)
-            logToEditText("Sent test command to device: $writeResult")
+            logMessage("Sent test command to device: $writeResult")
         }
     }
 
@@ -162,10 +162,10 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
     ) {
         super.onCharacteristicWrite(gatt, characteristic, status)
         if (status == BluetoothGatt.GATT_SUCCESS) {
-            logToEditText("Command sent successfully.")
+            logMessage("Command sent successfully.")
             // TODO: some callback here?
         } else {
-            logToEditText("Failed to send command, status: $status")
+            logMessage("Failed to send command, status: $status")
         }
 //        gatt.disconnect()
     }
