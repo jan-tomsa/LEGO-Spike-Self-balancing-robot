@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
 
             // Set up seekBar listener to update fwdBckwdPower
             seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                @SuppressLint("MissingPermission")
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     try {
                         fwdBckwdPower = (progress - 50) * 2
@@ -188,6 +189,7 @@ class MainActivity : ComponentActivity() {
 
             // Set up seekBar listener to update leftRightAngle
             seekBar2.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                @SuppressLint("MissingPermission")
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     try {
                         leftRightAngle = ((progress - 50) * (90.0 / 50)).toInt() // Scale to -90 to +90
@@ -210,6 +212,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @SuppressLint("MissingPermission")
     override fun onDestroy() {
         super.onDestroy()
         try {
