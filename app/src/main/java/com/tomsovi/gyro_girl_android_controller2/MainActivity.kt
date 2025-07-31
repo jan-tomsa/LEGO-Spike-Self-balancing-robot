@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
 
             // Set up seekBar listener to update fwdBckwdPower
             seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                @SuppressLint("MissingPermission")
+                @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     try {
                         fwdBckwdPower = (progress - 50) * 2
@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
 
             // Set up seekBar listener to update leftRightAngle
             seekBar2.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                @SuppressLint("MissingPermission")
+                @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     try {
                         leftRightAngle = ((progress - 50) * (90.0 / 50)).toInt() // Scale to -90 to +90
@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
 
                         // Send command if connected and ready
                         if (isConnected && isReady && fromUser) {
-                            // sendMotorCommand() // TODO not implemented yet
+                            sendMotorCommand()
                         }
                     } catch (e: Exception) {
                         logMessage("Exception in seekBar2 change: ${e.message}")
@@ -332,6 +332,7 @@ class MainActivity : ComponentActivity() {
 
     // Connection state change handler
     fun onConnectionStateChanged(connected: Boolean) {
+        Log.d(TAG, "onConnectionStateChanged called: connected=$connected")
         isConnected = connected
         if (!connected) {
             isReady = false

@@ -181,7 +181,8 @@ class MyScanCallback : ScanCallback {
                         val callback = MyBluetoothGattCallback(
                             logToEditText,
                             characteristicSetter,
-                            readyReceiver
+                            readyReceiver,
+                            targetActivity as? MainActivity
                         )
 
                         logToEditText("Attempting to connect to GATT server...")

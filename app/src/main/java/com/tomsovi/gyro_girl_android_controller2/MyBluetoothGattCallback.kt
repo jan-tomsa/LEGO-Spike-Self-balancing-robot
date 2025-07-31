@@ -19,6 +19,8 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
         private const val TAG = "MyBluetoothGattCallback"
     }
 
+    private var mainActivity: MainActivity? = null
+
     private val extendedDebugEnabled: Boolean = false // Set to true for more detailed logging
     private var logMessage: (String) -> Unit
     private var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
@@ -29,11 +31,13 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
     constructor(
         logger: (String) -> Unit,
         characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit,
-        readyReceiver: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
+        readyReceiver: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit,
+        mainActivity: MainActivity? = null
     ) {
         this.logMessage = logger
         this.characteristicSetter = characteristicSetter
         this.onReadyReceived = readyReceiver
+        this.mainActivity = mainActivity
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
@@ -50,13 +54,13 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
                 BluetoothProfile.STATE_CONNECTED -> {
                     logMessage("Connected to GATT server (status: $status), discovering services...")
                     // Notify MainActivity of connection state change
-                    if (gatt.device != null) {
-                        mainHandler.post {
-                            try {
-                                (characteristicSetter as? MainActivity)?.onConnectionStateChanged(true)
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Error notifying connection state: ${e.message}", e)
-                            }
+                    mainHandler.post {
+                        try {
+                            mainActivity?.onConnectionStateChanged(true)
+                            logMessage("Connection state updated: connected=true")
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Error notifying connection state: ${e.message}", e)
+                            logMessage("Error updating connection state: ${e.message}")
                         }
                     }
 
@@ -74,9 +78,11 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
                     // Notify MainActivity of connection state change
                     mainHandler.post {
                         try {
-                            (characteristicSetter as? MainActivity)?.onConnectionStateChanged(false)
+                            mainActivity?.onConnectionStateChanged(false)
+                            logMessage("Connection state updated: connected=false")
                         } catch (e: Exception) {
                             Log.e(TAG, "Error notifying disconnection state: ${e.message}", e)
+                            logMessage("Error updating disconnection state: ${e.message}")
                         }
                     }
 
