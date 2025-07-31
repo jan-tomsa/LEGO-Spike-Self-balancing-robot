@@ -18,13 +18,13 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="78dp"
+        android:layout_height="55dp"
         android:orientation="horizontal">
 
         <EditText
             android:id="@+id/editTextText"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="55dp"
             android:layout_weight="1"
             android:ems="10"
             android:inputType="text"
@@ -34,7 +34,9 @@
     <SeekBar
         android:id="@+id/seekBar"
         android:layout_width="match_parent"
-        android:layout_height="77dp" />
+        android:layout_height="77dp"
+        android:max="100"
+        android:progress="50" />
 
     <View
         android:id="@+id/divider"
@@ -44,13 +46,13 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="68dp"
+        android:layout_height="45dp"
         android:orientation="horizontal">
 
         <EditText
             android:id="@+id/editTextText2"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ems="10"
             android:inputType="text"
@@ -60,7 +62,15 @@
     <SeekBar
         android:id="@+id/seekBar2"
         android:layout_width="match_parent"
-        android:layout_height="95dp" />
+        android:layout_height="80dp"
+        android:max="100"
+        android:progress="50" />
+
+    <Button
+        android:id="@+id/btSendCommand"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Send command" />
 
     <EditText
         android:id="@+id/editTextTextMultiLine"

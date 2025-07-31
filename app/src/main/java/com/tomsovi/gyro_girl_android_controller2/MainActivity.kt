@@ -2,6 +2,8 @@ package com.tomsovi.gyro_girl_android_controller2
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
@@ -28,6 +30,8 @@ class MainActivity : ComponentActivity() {
         private const val REQUEST_BLUETOOTH_PERMISSIONS = 1
     }
 
+    private lateinit var gatt: BluetoothGatt
+    private lateinit var characteristic: BluetoothGattCharacteristic
     private var bluetoothLeScanner: BluetoothLeScanner? = null
     private var scanCallback: ScanCallback? = null
 
@@ -124,6 +128,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun characteristicSetter(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic
+    ) {
+        this.gatt = gatt
+        this.characteristic = characteristic
+    }
+
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     private fun startBleConnection(logToEditText: (String) -> Unit) {
         logToEditText("Starting BLE scan...")
@@ -190,9 +202,14 @@ class MainActivity : ComponentActivity() {
                 .build()
             if (scanCallback == null) {
                 // SUPER IMPORTANT CALLBACK INITIALIZATION
-                scanCallback = MyScanCallback(logToEditText = logToEditText, bluetoothLeScanner, this@MainActivity)
+                scanCallback = MyScanCallback(
+                    logToEditText = logToEditText,
+                    bluetoothLeScanner,
+                    this@MainActivity,
+                    characteristicSetter = this::characteristicSetter
+                )
             }
-            // Start the scan with the provided filters and settings !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+            // Start the scan with the provided filters, settings and callback !!!!!!!!!!!!!!!!!!!!
             bluetoothLeScanner?.startScan(scanFilters, scanSettings, scanCallback!!)
             logToEditText("startScan (with settings) called.")
         } catch (e: Exception) {

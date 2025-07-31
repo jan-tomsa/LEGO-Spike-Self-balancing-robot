@@ -18,18 +18,23 @@ import com.tomsovi.gyro_girl_android_controller2.MainActivity.Companion.PYBRICKS
 import java.util.UUID
 
 class MyScanCallback : ScanCallback {
+    private lateinit var characteristic: BluetoothGattCharacteristic
+    private lateinit var gatt: BluetoothGatt
     private val targetActivity: Context
     private var logToEditText: (String) -> Unit = { _ -> }
+    private lateinit var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     private var bluetoothLeScanner: BluetoothLeScanner? = null
 
     constructor(
         logToEditText: (String) -> Unit,
         bluetoothLeScanner: BluetoothLeScanner?,
-        targetActivity: Context
+        targetActivity: Context,
+        characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     ) {
         this.logToEditText = logToEditText
         this.bluetoothLeScanner = bluetoothLeScanner
         this.targetActivity = targetActivity
+        this.characteristicSetter = characteristicSetter
     }
 
     /** * Callback for Bluetooth LE scan results.
@@ -79,7 +84,7 @@ class MyScanCallback : ScanCallback {
                 logToEditText(msg)
                 bluetoothLeScanner?.stopScan(this)
 
-                val callback = MyBluetoothGattCallback(logToEditText)
+                val callback = MyBluetoothGattCallback(logToEditText, characteristicSetter)
 
                 // Connect to the GATT server on the device
                 device.connectGatt(this.targetActivity, false, callback)

@@ -13,10 +13,16 @@ import java.util.UUID
 class MyBluetoothGattCallback: BluetoothGattCallback {
 
     private lateinit var logToEditText: (String) -> Unit
+
+    private  lateinit var characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
     var readyReceived = false
 
-    constructor(logToEditText: (String) -> Unit) {
+    constructor(
+        logToEditText: (String) -> Unit,
+        characteristicSetter: (BluetoothGatt, BluetoothGattCharacteristic) -> Unit
+    ) {
         this.logToEditText = logToEditText
+        this.characteristicSetter = characteristicSetter
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
@@ -54,6 +60,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
                 gatt.disconnect()
                 return
             }
+            // Service characteristic
             val characteristic = service.characteristics.find { c ->
                 c.uuid.toString()
                     .equals(PYBRICKS_COMMAND_EVENT_CHAR_UUID, ignoreCase = true)
@@ -77,6 +84,8 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
             }
             // Enable notifications if possible
             if (canNotify) {
+                // Call callback to set characteristic
+                characteristicSetter(gatt, characteristic)
                 val setNotify =
                     gatt.setCharacteristicNotification(characteristic, true)
                 logToEditText("Set notification: $setNotify")
@@ -97,6 +106,7 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
             gatt.disconnect()
         }
     }
+
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     override fun onDescriptorWrite(
@@ -153,10 +163,11 @@ class MyBluetoothGattCallback: BluetoothGattCallback {
         super.onCharacteristicWrite(gatt, characteristic, status)
         if (status == BluetoothGatt.GATT_SUCCESS) {
             logToEditText("Command sent successfully.")
+            // TODO: some callback here?
         } else {
             logToEditText("Failed to send command, status: $status")
         }
-        gatt.disconnect()
+//        gatt.disconnect()
     }
 
 }
