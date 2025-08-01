@@ -156,8 +156,12 @@ class MainActivity : ComponentActivity() {
             // When the button is clicked, set the text of the first EditText to "Hello World!"
             btTest.setOnClickListener {
                 try {
-                    logMessage("Connect button clicked - Connecting...")
-                    startBleConnection(::logToEditText)
+                    if (selected_hub_id == null) {
+                        logMessage("No hub selected! Please scan and select a hub first.")
+                        return@setOnClickListener
+                    }
+                    logMessage("Connect button clicked - Connecting to ${selected_hub_id!!.first} (${selected_hub_id!!.second})...")
+                    startBleConnectionToAddress(::logToEditText, selected_hub_id!!.second)
                 } catch (e: Exception) {
                     logMessage("Exception in connect button click: ${e.message}")
                     Log.e(TAG, "Exception in connect button click", e)
@@ -168,9 +172,67 @@ class MainActivity : ComponentActivity() {
             btScan.setOnClickListener {
                 try {
                     logMessage("Scan button clicked - Scanning for BLE devices...\n")
-                    scanAllBleDevices { name, address ->
-                        logMessage("Device: $name ($address)\n")
+                    foundDevices.clear()
+                    val scanDurationMs = 5000L // Default scan duration
+                    var scanStopped = false
+                    val namedHubFound = { foundDevices.any { it.first.contains("Pybricks Hub", ignoreCase = true) } }
+                    // Custom scan callback
+                    scanCallback = object : ScanCallback() {
+                        override fun onScanResult(callbackType: Int, result: ScanResult?) {
+                            super.onScanResult(callbackType, result)
+                            val device = result?.device
+                            val name = device?.name ?: "(no name)"
+                            val address = device?.address ?: ""
+                            if (address.isNotEmpty() && foundDevices.none { it.second == address }) {
+                                foundDevices.add(Pair(name, address))
+                                logMessage("Found device: $name ($address)")
+                                // If named hub found, stop scan early
+                                if (name.contains("Pybricks Hub", ignoreCase = true) && !scanStopped) {
+                                    scanStopped = true
+                                    bluetoothLeScanner?.stopScan(this)
+                                    logMessage("Named hub found, stopping scan early.")
+                                    mainHandler.post {
+                                        showDeviceSelectionDialog(foundDevices) {
+                                            selected_hub_id = it
+                                            logMessage("Selected hub: ${it.first} (${it.second})")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        override fun onBatchScanResults(results: List<ScanResult?>) {
+                            super.onBatchScanResults(results)
+                            for (result in results) {
+                                val device = result?.device
+                                val name = device?.name ?: "(no name)"
+                                val address = device?.address ?: ""
+                                if (address.isNotEmpty() && foundDevices.none { it.second == address }) {
+                                    foundDevices.add(Pair(name, address))
+                                    logMessage("Found device: $name ($address)")
+                                }
+                            }
+                        }
+                        override fun onScanFailed(errorCode: Int) {
+                            super.onScanFailed(errorCode)
+                            logMessage("Scan failed: $errorCode")
+                        }
                     }
+                    val scanSettings = ScanSettings.Builder()
+                        .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                        .build()
+                    bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
+                    // Timer to stop scan after period if not stopped early
+                    mainHandler.postDelayed({
+                        if (!scanStopped) {
+                            scanStopped = true
+                            bluetoothLeScanner?.stopScan(scanCallback!!)
+                            logMessage("Scan period ended, showing dialog.")
+                            showDeviceSelectionDialog(foundDevices) {
+                                selected_hub_id = it
+                                logMessage("Selected hub: ${it.first} (${it.second})")
+                            }
+                        }
+                    }, scanDurationMs)
                 } catch (e: Exception) {
                     logMessage("Exception in scan button click: ${e.message}")
                     Log.e(TAG, "Exception in scan button click", e)
@@ -439,6 +501,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // List to store found BLE devices
+    private val foundDevices = mutableListOf<Pair<String, String>>() // Pair(name, address)
+    // Selected hub id (name/address)
+    private var selected_hub_id: Pair<String, String>? = null
+
     // Scan all BLE devices and call onDeviceFound for each found device
     @SuppressLint("MissingPermission")
     private fun scanAllBleDevices(onDeviceFound: (name: String, address: String) -> Unit) {
@@ -495,6 +562,55 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "Exception in scanAllBleDevices: ${e.message}", e)
             onDeviceFound("Exception: ${e.message}", "")
+        }
+    }
+
+    // Show device selection dialog
+    private fun showDeviceSelectionDialog(devices: List<Pair<String, String>>, onSelected: (Pair<String, String>) -> Unit) {
+        val names = devices.map { "${it.first} (${it.second})" }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Select BLE Hub")
+            .setItems(names) { dialog, which ->
+                onSelected(devices[which])
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    // New BLE connection function to connect to selected address
+    @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
+    private fun startBleConnectionToAddress(logToEditText: (String) -> Unit, address: String) {
+        try {
+            logToEditText("Starting BLE scan for address: $address ...")
+            if (bluetoothLeScanner == null) {
+                val msg = "bluetoothLeScanner is null!"
+                Log.e(TAG, msg)
+                logToEditText(msg)
+                return
+            }
+            // Stop any previous scan before starting a new one
+            if (scanCallback != null) {
+                bluetoothLeScanner?.stopScan(scanCallback)
+                logToEditText("Previous scan stopped by stopScan.")
+            }
+            val scanFilter = ScanFilter.Builder().setDeviceAddress(address).build()
+            val scanFilters = listOf(scanFilter)
+            val scanSettings = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build()
+            scanCallback = MyScanCallback(
+                logger = logToEditText,
+                bluetoothLeScanner,
+                this@MainActivity,
+                characteristicSetter = this::characteristicSetter,
+                readyReceiver = this::readyReceiver
+            )
+            bluetoothLeScanner?.startScan(scanFilters, scanSettings, scanCallback!!)
+            logMessage("startScan (with address filter) called.")
+        } catch (e: Exception) {
+            val msg = "Exception during startBleConnectionToAddress: ${e.message}"
+            Log.e(TAG, msg, e)
+            logMessage(msg)
         }
     }
 }
