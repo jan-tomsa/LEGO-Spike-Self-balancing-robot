@@ -43,7 +43,7 @@
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/joystickView"
         android:layout_width="match_parent"
-        android:layout_height="300dp" />
+        android:layout_height="336dp" />
 
     <View
         android:id="@+id/divider"
@@ -56,7 +56,9 @@
         android:id="@+id/editTextTextMultiLine"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:ems="10"
+        android:ems="8"
+        android:fontFamily="monospace"
         android:gravity="start|top"
-        android:inputType="textMultiLine" />
+        android:inputType="textMultiLine"
+        android:textSize="10sp" />
 </LinearLayout>

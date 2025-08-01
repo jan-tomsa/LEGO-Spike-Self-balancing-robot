@@ -183,7 +183,7 @@ class MainActivity : ComponentActivity() {
                 JoystickApp { dx, dy ->
                     // dx: left-right, dy: forward-backward
                     leftRightAngle = (dx * 0.9).toInt() // -100..100 -> -90..90
-                    fwdBckwdPower = (dy.toInt() / 1.5).toInt() // -100..100
+                    fwdBckwdPower = dy.toInt() // -100..100
                     editTextText2.setText(leftRightAngle.toString())
                     editTextText.setText(fwdBckwdPower.toString())
                     if (isConnected && isReady) {
@@ -514,7 +514,9 @@ private fun encodeCommand(command: String): ByteArray {
 // --- JoystickApp Composable ---
 @Composable
 fun JoystickApp(onMove: (Float, Float) -> Unit) {
-    var center by remember { mutableStateOf(Offset(150f, 150f)) }
+    val diameter = 600f
+    val knobRadius = 30f
+    val center = remember { Offset(diameter / 2, diameter / 2) }
     var knob by remember { mutableStateOf(center) }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -523,7 +525,7 @@ fun JoystickApp(onMove: (Float, Float) -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(modifier = Modifier.size(300.dp, 300.dp)) {
+            Box(modifier = Modifier.size(diameter.dp, diameter.dp)) {
                 Canvas(modifier = Modifier
                     .matchParentSize()
                     .pointerInput(Unit) {
@@ -534,14 +536,15 @@ fun JoystickApp(onMove: (Float, Float) -> Unit) {
                             },
                             onDrag = { change: androidx.compose.ui.input.pointer.PointerInputChange, dragAmount: Offset ->
                                 knob += dragAmount
-                                val dx = (knob.x - center.x).coerceIn(-150f, 150f)
-                                val dy = (knob.y - center.y).coerceIn(-150f, 150f)
-                                onMove(dx, -dy)
+                                val dx = (knob.x - center.x).coerceIn(-center.x + knobRadius, center.x - knobRadius)
+                                val dy = (knob.y - center.y).coerceIn(-center.y + knobRadius, center.y - knobRadius)
+                                knob = Offset(center.x + dx, center.y + dy)
+                                onMove(dx / (center.x - knobRadius) * 100f, -dy / (center.y - knobRadius) * 100f)
                             }
                         )
                     }) {
-                    drawCircle(Color.LightGray, radius = 150f, center = center)
-                    drawCircle(Color.DarkGray, radius = 30f, center = knob)
+                    drawCircle(Color.LightGray, radius = center.x - 2, center = center)
+                    drawCircle(Color.DarkGray, radius = knobRadius, center = knob)
                 }
             }
         }
