@@ -18,11 +18,22 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Button
 import android.widget.EditText
-import android.widget.SeekBar
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresPermission
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.reflect.KFunction1
 
 class MainActivity : ComponentActivity() {
@@ -77,6 +88,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    @SuppressLint("MissingPermission")
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,10 +100,9 @@ class MainActivity : ComponentActivity() {
             val btTest = findViewById<Button>(R.id.btConnect)
             val btScan = findViewById<Button>(R.id.btScan) // New Scan button
             val editTextText = findViewById<EditText>(R.id.editTextText)
-            val seekBar = findViewById<SeekBar>(R.id.seekBar)
             val editTextText2 = findViewById<EditText>(R.id.editTextText2)
-            val seekBar2 = findViewById<SeekBar>(R.id.seekBar2)
             val editTextTextMultiLine = findViewById<EditText>(R.id.editTextTextMultiLine)
+            val joystickView = findViewById<ComposeView>(R.id.joystickView)
 
             // Helper function for logging to EditText with error handling
             fun logToEditText(msg: String) {
@@ -100,7 +111,7 @@ class MainActivity : ComponentActivity() {
                         editTextTextMultiLine.append(msg + "\n")
                         Log.d(TAG, msg)
                     } catch (e: Exception) {
-                        Log.e(TAG, "Error logging to EditText: ${e.message}", e)
+                        Log.e(TAG, "Error logging to EditText: ${e.message}", e)
                     }
                 }
             }
@@ -167,47 +178,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Set up seekBar listener to update fwdBckwdPower
-            seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    try {
-                        fwdBckwdPower = (progress - 50) * 2
-                        editTextText.setText(fwdBckwdPower.toString())
-
-                        // Send command if connected and ready
-                        if (isConnected && isReady && fromUser) {
-                            sendMotorCommand()
-                        }
-                    } catch (e: Exception) {
-                        logMessage("Exception in seekBar1 change: ${e.message}")
-                        Log.e(TAG, "Exception in seekBar1 change", e)
+            // --- Joystick Compose integration ---
+            joystickView.setContent {
+                JoystickApp { dx, dy ->
+                    // dx: left-right, dy: forward-backward
+                    leftRightAngle = (dx * 0.9).toInt() // -100..100 -> -90..90
+                    fwdBckwdPower = dy.toInt() // -100..100
+                    editTextText2.setText(leftRightAngle.toString())
+                    editTextText.setText(fwdBckwdPower.toString())
+                    if (isConnected && isReady) {
+                        sendMotorCommand()
                     }
                 }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
-
-            // Set up seekBar listener to update leftRightAngle
-            seekBar2.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    try {
-                        leftRightAngle = ((progress - 50) * (90.0 / 50)).toInt() // Scale to -90 to +90
-                        editTextText2.setText(leftRightAngle.toString())
-
-                        // Send command if connected and ready
-                        if (isConnected && isReady && fromUser) {
-                            sendMotorCommand()
-                        }
-                    } catch (e: Exception) {
-                        logMessage("Exception in seekBar2 change: ${e.message}")
-                        Log.e(TAG, "Exception in seekBar2 change", e)
-                    }
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
+            }
+            // --- End Joystick integration ---
         } catch (e: Exception) {
             Log.e(TAG, "Exception in onCreate: ${e.message}", e)
         }
@@ -526,3 +510,41 @@ private fun encodeCommand(command: String): ByteArray {
         byteArrayOf(0x06.toByte()) + "f000+000".toByteArray() // Safe default
     }
 }
+
+// --- JoystickApp Composable ---
+@Composable
+fun JoystickApp(onMove: (Float, Float) -> Unit) {
+    var center by remember { mutableStateOf(Offset(150f, 100f)) }
+    var knob by remember { mutableStateOf(center) }
+
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(modifier = Modifier.size(300.dp, 200.dp)) {
+                Canvas(modifier = Modifier
+                    .matchParentSize()
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragEnd = {
+                                knob = center
+                                onMove(0f, 0f)
+                            },
+                            onDrag = { change: androidx.compose.ui.input.pointer.PointerInputChange, dragAmount: Offset ->
+                                knob += dragAmount
+                                val dx = (knob.x - center.x).coerceIn(-100f, 100f)
+                                val dy = (knob.y - center.y).coerceIn(-100f, 100f)
+                                onMove(dx, -dy)
+                            }
+                        )
+                    }) {
+                    drawCircle(Color.LightGray, radius = 100f, center = center)
+                    drawCircle(Color.DarkGray, radius = 30f, center = knob)
+                }
+            }
+        }
+    }
+}
+// --- End JoystickApp ---
