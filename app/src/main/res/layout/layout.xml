@@ -7,24 +7,33 @@
     <Button
         android:id="@+id/btScan"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="wrap_content"
         android:text="Scan" />
 
     <Button
         android:id="@+id/btConnect"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="wrap_content"
         android:text="Connect" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="55dp"
+        android:layout_height="wrap_content"
         android:orientation="horizontal">
 
         <EditText
             android:id="@+id/editTextText"
+            android:layout_width="30dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:ems="10"
+            android:inputType="text"
+            android:text="000" />
+
+        <EditText
+            android:id="@+id/editTextText2"
             android:layout_width="0dp"
-            android:layout_height="55dp"
+            android:layout_height="40dp"
             android:layout_weight="1"
             android:ems="10"
             android:inputType="text"
@@ -34,7 +43,7 @@
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/joystickView"
         android:layout_width="match_parent"
-        android:layout_height="200dp" />
+        android:layout_height="300dp" />
 
     <View
         android:id="@+id/divider"
@@ -42,27 +51,6 @@
         android:layout_height="1dp"
         android:background="?android:attr/listDivider" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="45dp"
-        android:orientation="horizontal">
-
-        <EditText
-            android:id="@+id/editTextText2"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ems="10"
-            android:inputType="text"
-            android:text="000" />
-    </LinearLayout>
-
-
-    <Button
-        android:id="@+id/btSendCommand"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Send command" />
 
     <EditText
         android:id="@+id/editTextTextMultiLine"
