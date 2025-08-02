@@ -172,67 +172,7 @@ class MainActivity : ComponentActivity() {
             btScan.setOnClickListener {
                 try {
                     logMessage("Scan button clicked - Scanning for BLE devices...\n")
-                    foundDevices.clear()
-                    val scanDurationMs = 5000L // Default scan duration
-                    var scanStopped = false
-                    val namedHubFound = { foundDevices.any { it.first.contains("Pybricks Hub", ignoreCase = true) } }
-                    // Custom scan callback
-                    scanCallback = object : ScanCallback() {
-                        override fun onScanResult(callbackType: Int, result: ScanResult?) {
-                            super.onScanResult(callbackType, result)
-                            val device = result?.device
-                            val name = device?.name ?: "(no name)"
-                            val address = device?.address ?: ""
-                            if (address.isNotEmpty() && foundDevices.none { it.second == address }) {
-                                foundDevices.add(Pair(name, address))
-                                logMessage("Found device: $name ($address)")
-                                // If named hub found, stop scan early
-                                if (name.contains("Pybricks Hub", ignoreCase = true) && !scanStopped) {
-                                    scanStopped = true
-                                    bluetoothLeScanner?.stopScan(this)
-                                    logMessage("Named hub found, stopping scan early.")
-                                    mainHandler.post {
-                                        showDeviceSelectionDialog(foundDevices) {
-                                            selected_hub_id = it
-                                            logMessage("Selected hub: ${it.first} (${it.second})")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        override fun onBatchScanResults(results: List<ScanResult?>) {
-                            super.onBatchScanResults(results)
-                            for (result in results) {
-                                val device = result?.device
-                                val name = device?.name ?: "(no name)"
-                                val address = device?.address ?: ""
-                                if (address.isNotEmpty() && foundDevices.none { it.second == address }) {
-                                    foundDevices.add(Pair(name, address))
-                                    logMessage("Found device: $name ($address)")
-                                }
-                            }
-                        }
-                        override fun onScanFailed(errorCode: Int) {
-                            super.onScanFailed(errorCode)
-                            logMessage("Scan failed: $errorCode")
-                        }
-                    }
-                    val scanSettings = ScanSettings.Builder()
-                        .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                        .build()
-                    bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
-                    // Timer to stop scan after period if not stopped early
-                    mainHandler.postDelayed({
-                        if (!scanStopped) {
-                            scanStopped = true
-                            bluetoothLeScanner?.stopScan(scanCallback!!)
-                            logMessage("Scan period ended, showing dialog.")
-                            showDeviceSelectionDialog(foundDevices) {
-                                selected_hub_id = it
-                                logMessage("Selected hub: ${it.first} (${it.second})")
-                            }
-                        }
-                    }, scanDurationMs)
+                    scanAllBleDevices(::logToEditText)
                 } catch (e: Exception) {
                     logMessage("Exception in scan button click: ${e.message}")
                     Log.e(TAG, "Exception in scan button click", e)
@@ -508,60 +448,71 @@ class MainActivity : ComponentActivity() {
 
     // Scan all BLE devices and call onDeviceFound for each found device
     @SuppressLint("MissingPermission")
-    private fun scanAllBleDevices(onDeviceFound: (name: String, address: String) -> Unit) {
+    private fun scanAllBleDevices(logToEditText: (String) -> Unit) {
         try {
-            if (bluetoothLeScanner == null) {
-                onDeviceFound("bluetoothLeScanner is null!", "")
-                return
-            }
-
-            // Stop any previous scan
-            if (scanCallback != null) {
-                bluetoothLeScanner?.stopScan(scanCallback)
-            }
-
+            foundDevices.clear()
+            val scanDurationMs = 5000L // Default scan duration
+            var scanStopped = false
+            val namedHubFound = { foundDevices.any { it.first.contains("Pybricks Hub", ignoreCase = true) } }
+            // Custom scan callback
             scanCallback = object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, result: ScanResult?) {
                     super.onScanResult(callbackType, result)
-                    try {
+                    val device = result?.device
+                    val name = device?.name ?: "(no name)"
+                    val address = device?.address ?: ""
+                    if (address.isNotEmpty() && foundDevices.none { it.second == address }) {
+                        foundDevices.add(Pair(name, address))
+                        logMessage("Found device: $name ($address)")
+                        // If named hub found, stop scan early
+                        if (name.contains("Pybricks Hub", ignoreCase = true) && !scanStopped) {
+                            scanStopped = true
+                            bluetoothLeScanner?.stopScan(this)
+                            logMessage("Named hub found, stopping scan early.")
+                            mainHandler.post {
+                                showDeviceSelectionDialog(foundDevices) {
+                                    selected_hub_id = it
+                                    logMessage("Selected hub: ${it.first} (${it.second})")
+                                }
+                            }
+                        }
+                    }
+                }
+                override fun onBatchScanResults(results: List<ScanResult?>) {
+                    super.onBatchScanResults(results)
+                    for (result in results) {
                         val device = result?.device
                         val name = device?.name ?: "(no name)"
                         val address = device?.address ?: ""
-                        onDeviceFound(name, address)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Exception in scan onScanResult: ${e.message}", e)
-                        onDeviceFound("Error: ${e.message}", "")
-                    }
-                }
-
-                override fun onBatchScanResults(results: List<ScanResult?>) {
-                    super.onBatchScanResults(results)
-                    try {
-                        for (result in results) {
-                            val device = result?.device
-                            val name = device?.name ?: "(no name)"
-                            val address = device?.address ?: ""
-                            onDeviceFound(name, address)
+                        if (address.isNotEmpty() && foundDevices.none { it.second == address }) {
+                            foundDevices.add(Pair(name, address))
+                            logMessage("Found device: $name ($address)")
                         }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Exception in scan onBatchScanResults: ${e.message}", e)
-                        onDeviceFound("Error: ${e.message}", "")
                     }
                 }
-
                 override fun onScanFailed(errorCode: Int) {
                     super.onScanFailed(errorCode)
-                    onDeviceFound("Scan failed: $errorCode", "")
+                    logMessage("Scan failed: $errorCode")
                 }
             }
-
             val scanSettings = ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .build()
             bluetoothLeScanner?.startScan(null, scanSettings, scanCallback!!)
+            // Timer to stop scan after period if not stopped early
+            mainHandler.postDelayed({
+                if (!scanStopped) {
+                    scanStopped = true
+                    bluetoothLeScanner?.stopScan(scanCallback!!)
+                    logMessage("Scan period ended, showing dialog.")
+                    showDeviceSelectionDialog(foundDevices) {
+                        selected_hub_id = it
+                        logMessage("Selected hub: ${it.first} (${it.second})")
+                    }
+                }
+            }, scanDurationMs)
         } catch (e: Exception) {
-            Log.e(TAG, "Exception in scanAllBleDevices: ${e.message}", e)
-            onDeviceFound("Exception: ${e.message}", "")
+            logToEditText("Exception in scanAllBleDevices: ${e.message}")
         }
     }
 
