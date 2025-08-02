@@ -453,7 +453,6 @@ class MainActivity : ComponentActivity() {
             foundDevices.clear()
             val scanDurationMs = 5000L // Default scan duration
             var scanStopped = false
-            val namedHubFound = { foundDevices.any { it.first.contains("Pybricks Hub", ignoreCase = true) } }
             // Custom scan callback
             scanCallback = object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, result: ScanResult?) {
@@ -464,18 +463,6 @@ class MainActivity : ComponentActivity() {
                     if (address.isNotEmpty() && foundDevices.none { it.second == address }) {
                         foundDevices.add(Pair(name, address))
                         logMessage("Found device: $name ($address)")
-                        // If named hub found, stop scan early
-                        if (name.contains("Pybricks Hub", ignoreCase = true) && !scanStopped) {
-                            scanStopped = true
-                            bluetoothLeScanner?.stopScan(this)
-                            logMessage("Named hub found, stopping scan early.")
-                            mainHandler.post {
-                                showDeviceSelectionDialog(foundDevices) {
-                                    selected_hub_id = it
-                                    logMessage("Selected hub: ${it.first} (${it.second})")
-                                }
-                            }
-                        }
                     }
                 }
                 override fun onBatchScanResults(results: List<ScanResult?>) {
