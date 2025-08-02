@@ -10,7 +10,6 @@ import android.bluetooth.le.ScanResult
 import android.content.Context
 import android.util.Log
 import androidx.annotation.RequiresPermission
-import com.tomsovi.gyro_girl_android_controller2.MainActivity.Companion.HUB_NAME
 
 class MyScanCallback : ScanCallback {
     companion object {
@@ -157,55 +156,50 @@ class MyScanCallback : ScanCallback {
 
                 logToEditText("Processing device: name='$deviceName', address='$deviceAddress'")
 
-                if (deviceName == HUB_NAME) {
-                    if (isConnecting) {
-                        logToEditText("Already connecting to a device, ignoring duplicate...")
-                        return@deviceProcessor
-                    }
+                if (isConnecting) {
+                    logToEditText("Already connecting to a device, ignoring duplicate...")
+                    return@deviceProcessor
+                }
 
-                    isConnecting = true
-                    val msg = "Target device found: $deviceName - $deviceAddress"
-                    Log.d(TAG, msg)
-                    logToEditText(msg)
+                isConnecting = true
+                val msg = "Target device found: $deviceName - $deviceAddress"
+                Log.d(TAG, msg)
+                logToEditText(msg)
 
-                    // Stop scanning immediately to prevent duplicate connections
-                    try {
-                        bluetoothLeScanner?.stopScan(this)
-                        logToEditText("Scan stopped after finding target device")
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error stopping scan: ${e.message}", e)
-                        logToEditText("Error stopping scan: ${e.message}")
-                    }
+                // Stop scanning immediately to prevent duplicate connections
+                try {
+                    bluetoothLeScanner?.stopScan(this)
+                    logToEditText("Scan stopped after finding target device")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error stopping scan: ${e.message}", e)
+                    logToEditText("Error stopping scan: ${e.message}")
+                }
 
-                    try {
-                        val callback = MyBluetoothGattCallback(
-                            logToEditText,
-                            characteristicSetter,
-                            readyReceiver,
-                            targetActivity as? MainActivity
-                        )
+                try {
+                    val callback = MyBluetoothGattCallback(
+                        logToEditText,
+                        characteristicSetter,
+                        readyReceiver,
+                        targetActivity as? MainActivity
+                    )
 
-                        logToEditText("Attempting to connect to GATT server...")
+                    logToEditText("Attempting to connect to GATT server...")
 
-                        // Connect to the GATT server on the device
-                        val gattResult = device.connectGatt(this.targetActivity, false, callback)
+                    // Connect to the GATT server on the device
+                    val gattResult = device.connectGatt(this.targetActivity, false, callback)
 
-                        if (gattResult != null) {
-                            logToEditText("GATT connection initiated successfully")
-                            Log.d(TAG, "GATT connection initiated for device: $deviceAddress")
-                        } else {
-                            logToEditText("Failed to initiate GATT connection!")
-                            Log.e(TAG, "connectGatt returned null for device: $deviceAddress")
-                            isConnecting = false
-                        }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Exception during GATT connection: ${e.message}", e)
-                        logToEditText("Exception during GATT connection: ${e.message}")
+                    if (gattResult != null) {
+                        logToEditText("GATT connection initiated successfully")
+                        Log.d(TAG, "GATT connection initiated for device: $deviceAddress")
+                    } else {
+                        logToEditText("Failed to initiate GATT connection!")
+                        Log.e(TAG, "connectGatt returned null for device: $deviceAddress")
                         isConnecting = false
                     }
-                } else {
-                    // Not the target device, just log it
-                    logToEditText("Device '$deviceName' is not the target device '$HUB_NAME'")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Exception during GATT connection: ${e.message}", e)
+                    logToEditText("Exception during GATT connection: ${e.message}")
+                    isConnecting = false
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Exception in scanForDevice lambda: ${e.message}", e)
